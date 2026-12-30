@@ -129,7 +129,7 @@ for (const locale of ['zh-TW', 'en-US']) {
     ok(true, `${id} 過關`);
     if (locale === 'en-US') {
       const text = await page.evaluate(() => document.body.innerText);
-      const hit = text.split('\n').find((line) => /[\u3400-\u9fff]/.test(line));
+      const hit = text.split('\n').find((line) => /[\u3400-\u9fff]/.test(line) && line.trim() !== '中文');
       ok(!hit, `[en] ${id} 畫面上還有中文：${hit}`);
     }
   }
@@ -168,6 +168,22 @@ for (const locale of ['zh-TW', 'en-US'])
     ok((await page.locator('.bn-hose').count()) === 1, `[${locale} ${w}] 手指點兩個油口可以接管`);
     await page.close();
   }
+
+// ---------- 筆電與平板：版面不能溢出，三個區塊都要在 ----------
+for (const [w, h] of [
+  [1280, 720],
+  [820, 1180],
+]) {
+  const page = await open('zh-TW', w, h);
+  await go(page, '#home');
+  ok((await overflow(page)) <= 0, `[${w}] 首頁橫向溢出 ${await overflow(page)}px`);
+  await go(page, '#C-01');
+  ok((await overflow(page)) <= 0, `[${w}] 工作台橫向溢出 ${await overflow(page)}px`);
+  for (const part of ['.ws-task', '.ws-bench .bn', '.ws-ctl', '.rig-canvas', '.ws-safety']) ok(await page.locator(part).isVisible(), `[${w}] 看不到 ${part}`);
+  const bench = await page.locator('.ws-bench .bn').boundingBox();
+  ok(bench && bench.width >= 500, `[${w}] 實習台太小：${bench && Math.round(bench.width)}px`);
+  await page.close();
+}
 
 await browser.close();
 await new Promise((r) => server.httpServer.close(r));

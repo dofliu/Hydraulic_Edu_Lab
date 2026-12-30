@@ -8,6 +8,8 @@
     'task ctl rig'
     'safe safe safe';
   height: 100dvh;
+  /* 螢幕比較矮的筆電：寧可整頁多捲一點，也不要把實習台縮到點不到油口 */
+  min-height: 800px;
   font-size: 15px;
   line-height: 1.6;
   background: var(--paper);
@@ -589,6 +591,13 @@
   }
 }
 
+/* ----- 小筆電：兩側欄位收窄，把寬度留給實習台 ----- */
+@media (min-width: 1200px) and (max-width: 1366px) {
+  .ws {
+    grid-template-columns: 320px minmax(0, 1fr) 360px;
+  }
+}
+
 /* ----- 平板：題目移到下面 ----- */
 @media (max-width: 1199px) {
   .ws {
@@ -617,7 +626,31 @@
   }
 }
 
-/* ----- 手機：一次看一個分頁，操作面板固定在下面 ----- */
+/* ----- 直拿的平板：一欄到底，實習台用滿寬度，油口才點得到 ----- */
+@media (min-width: 760px) and (max-width: 1023px) {
+  .ws {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'top'
+      'bench'
+      'ctl'
+      'rig'
+      'task'
+      'safe';
+  }
+  .ws-rig {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .rig-stage {
+    height: 340px;
+  }
+  .rig-meter {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ----- 手機：一次看一個分頁 ----- */
 @media (max-width: 759px) {
   .ws {
     display: flex;

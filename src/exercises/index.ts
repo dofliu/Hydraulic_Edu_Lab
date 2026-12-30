@@ -56,6 +56,17 @@ const supplyGuide = [
     done: (c: { joined(a: string, b: string): boolean }) => c.joined('G1.P', 'PU.P'),
   },
 ];
+/** 實習台上另外放了油箱符號的題目：回油接最近的那一個 */
+const supplyGuideT = [
+  supplyGuide[0],
+  {
+    ...supplyGuide[1],
+    text: tr('溢流閥的 T 接回油箱：接到它下面的油箱符號'),
+    why: tr('油箱符號可以畫很多個，指的都是同一個油箱。回油管接到最近的那一個，管路最短。'),
+    focus: ['RV.T', 'TK.T'],
+  },
+  { ...supplyGuide[2], focus: ['G1.P', 'RV.P'] },
+];
 const checkStep = { text: tr('按「檢查」，讓系統照步驟操作一次'), done: (c: { passed: boolean }) => c.passed };
 
 /* ------------------------------------------------------------------ */
@@ -199,7 +210,7 @@ const A02: Exercise = {
   ],
   solution: { hoses: [...SUPPLY_T, h('PU.P', 'V1.P'), h('V1.T', 'PU.T'), h('V1.A', 'CY.A')], settings: { RV: 35 } },
   guide: [
-    ...supplyGuide,
+    ...supplyGuideT,
     { text: tr('泵的出口 P 也接到方向閥的 P'), why: tr('同一個油口可以插好幾條管，等於裝了三通。'), focus: ['PU.P', 'V1.P'], done: (c) => c.joined('PU.P', 'V1.P') },
     { text: tr('方向閥的 T 接回油箱'), focus: ['V1.T', 'PU.T'], done: (c) => c.joined('V1.T', 'PU.T') },
     { text: tr('方向閥的 A 接到缸的 A 口'), focus: ['V1.A', 'CY.A'], done: (c) => c.joined('V1.A', 'CY.A') },

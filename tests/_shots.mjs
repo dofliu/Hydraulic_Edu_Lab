@@ -11,7 +11,7 @@ const base = 'http://localhost:4179/';
 const browser = await chromium.launch();
 const errors = [];
 const shot = async (name, w, h, hash, prep) => {
-  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1, locale: process.env.SHOT_LOCALE || 'zh-TW' });
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`));
   await page.goto(base);
@@ -30,9 +30,9 @@ if (!only || only === 'home') {
 for (const id of ids) {
   const p = await shot(id, 1440, 900, `#${id}`);
   await p.screenshot({ path: `${out}/_${id}_empty.png` });
-  await p.getByRole('button', { name: '看參考接法' }).click();
-  await p.getByRole('button', { name: '確定載入' }).click();
-  await p.getByRole('button', { name: '啟動' }).click();
+  await p.locator('.ws-tools button').nth(1).click();
+  await p.locator('.ws-tools button').nth(0).click();
+  await p.locator('.ctl-pump').click();
   const plus = p.locator('.ctl-seg button, .ctl-hold').first();
   if (await plus.count()) await plus.click();
   await p.waitForTimeout(1800);
@@ -47,10 +47,10 @@ if (process.argv[4]) {
       const wide = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (wide > 0) errors.push(`${id}@${w}: 橫向多出 ${wide}px`);
       await p.screenshot({ path: `${out}/_m${w}_${id}_bench.png` });
-      await p.getByRole('button', { name: '機台', exact: true }).click();
+      await p.locator('.ws-tabs button').nth(2).click();
       await p.waitForTimeout(300);
       await p.screenshot({ path: `${out}/_m${w}_${id}_rig.png` });
-      await p.getByRole('button', { name: '題目', exact: true }).click();
+      await p.locator('.ws-tabs button').nth(0).click();
       await p.screenshot({ path: `${out}/_m${w}_${id}_task.png` });
       await p.close();
     }
