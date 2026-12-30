@@ -1,0 +1,243 @@
+import { describe, expect, it } from 'vitest';
+import { Sim } from '../sim/sim';
+import { measure } from '../sim/check';
+import type { Comp, Hose, Load } from '../sim/types';
+
+const at = { x: 0, y: 0, name: '' };
+const PU: Comp = { ...at, id: 'PU', kind: 'power', flow: 4 };
+const RV: Comp = { ...at, id: 'RV', kind: 'relief', set: 50 };
+const G1: Comp = { ...at, id: 'G1', kind: 'gauge' };
+const CY: Comp = { ...at, id: 'CY', kind: 'cyl', bore: 32, rod: 20, stroke: 200 };
+const hose = (...pairs: string[]): Hose[] => pairs.map((s) => ({ a: s.split('-')[0], b: s.split('-')[1] }));
+const build = (comps: Comp[], hoses: Hose[], loads: Record<string, Load> = {}, settings: Record<string, number> = {}) =>
+  new Sim({ comps, hoses, settings, loads });
+const AREA = (Math.PI / 4) * 32 * 32; // mm²
+const ROD = AREA - (Math.PI / 4) * 20 * 20;
+const base = hose('PU.P-RV.P', 'RV.T-PU.T', 'G1.P-PU.P');
+
+describe('動力單元與溢流閥', () => {
+  it('泵的油沒地方去時，壓力停在溢流閥的設定值', () => {
+    const sim = build([PU, RV, G1], base);
+    sim.setPump(true);
+    const m = measure(sim, 1);
+    expect(m.fault).toBeNull();
+    expect(m.p('G1.P').end).toBeGreaterThan(50);
+    expect(m.p('G1.P').end).toBeLessThan(51.5);
+    expect(sim.lpm('RV')).toBeGreaterThan(3.9);
+    expect(sim.lpm('RV')).toBeLessThan(4);
+    // 4 L/min × 50 bar ≈ 0.33 kW 全部變成熱
+    expect(sim.heatKw()).toBeCloseTo(0.34, 1);
+  });
+  it('沒有溢流閥：壓力衝過保護值，動力單元跳脫', () => {
+    const sim = build([PU, RV, G1], hose('G1.P-PU.P'));
+    sim.setPump(true);
+    const m = measure(sim, 1);
+    expect(m.fault).not.toBeNull();
+    expect(m.fault!.ports).toContain('PU.P');
+    expect(sim.pumpOn).toBe(false);
+  });
+  it('溢流閥的 T 沒接回油箱一樣會跳脫', () => {
+    const sim = build([PU, RV, G1], hose('PU.P-RV.P', 'G1.P-PU.P'));
+    sim.setPump(true);
+    expect(measure(sim, 1).fault).not.toBeNull();
+  });
+  it('調整設定值，壓力跟著變', () => {
+    const sim = build([PU, RV, G1], base);
+    sim.setPump(true);
+    sim.set('RV', 120);
+    expect(measure(sim, 1).p('G1.P').end).toBeCloseTo(120.7, 0);
+  });
+});
+
+describe('缸與方向閥', () => {
+  const V43: Comp = { ...at, id: 'V', kind: 'dcv43', centre: 'closed' };
+  const full = [...base, ...hose('PU.P-V.P', 'V.T-PU.T', 'V.A-CY.A', 'V.B-CY.B')];
+  it('伸出速度是流量除以面積，縮回因為面積小所以比較快', () => {
+    const sim = build([PU, RV, G1, V43, CY], full);
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    const out = measure(sim, 1).cyl('CY');
+    expect(out.speed).toBeGreaterThan(0);
+    expect(Math.abs(out.speed - ((4 / 60) * 1e6) / AREA)).toBeLessThan(2.5); // 約 83 mm/s
+    measure(sim, 3);
+    expect(sim.mm('CY')).toBeCloseTo(200, 3);
+    sim.setCmd('V', -1);
+    const back = measure(sim, 1).cyl('CY');
+    expect(Math.abs(-back.speed - ((4 / 60) * 1e6) / ROD)).toBeLessThan(4); // 約 136 mm/s
+  });
+  it('壓力由負載決定：p = F / A', () => {
+    const sim = build([PU, RV, G1, V43, CY], full, { CY: { force: 2000 } });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    const m = measure(sim, 1);
+    const want = (2000 / AREA) * 10; // N/mm² → bar
+    expect(m.p('CY.A').end).toBeGreaterThan(want);
+    expect(m.p('CY.A').end).toBeLessThan(want + 5);
+  });
+  it('負載壓力比溢流閥設定高就推不動', () => {
+    const sim = build([PU, RV, G1, V43, CY], full, { CY: { force: 6000 } });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    const m = measure(sim, 1.5);
+    expect(m.cyl('CY').to).toBeLessThan(1);
+    expect(m.p('G1.P').end).toBeCloseTo(50.7, 0);
+  });
+  it('中位全閉：停在半路，泵的油全走溢流閥', () => {
+    const sim = build([PU, RV, G1, V43, CY], full, { CY: { force: 1500 } });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    measure(sim, 1);
+    sim.setCmd('V', 0);
+    measure(sim, 0.3);
+    const m = measure(sim, 5);
+    expect(Math.abs(m.cyl('CY').to - m.cyl('CY').from)).toBeLessThan(2);
+    expect(m.p('G1.P').avg).toBeGreaterThan(49);
+    expect(m.heat).toBeGreaterThan(0.3);
+  });
+  it('中位卸載：停在半路，泵幾乎沒有壓力', () => {
+    const tandem = { ...V43, centre: 'tandem' as const };
+    const sim = build([PU, RV, G1, tandem, CY], full, { CY: { force: 1500 } });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    measure(sim, 1);
+    sim.setCmd('V', 0);
+    measure(sim, 0.3);
+    const m = measure(sim, 5);
+    expect(Math.abs(m.cyl('CY').to - m.cyl('CY').from)).toBeLessThan(2);
+    expect(m.p('G1.P').avg).toBeLessThan(5);
+    expect(m.heat).toBeLessThan(0.02);
+  });
+  it('中位浮動：負載會把缸壓回去', () => {
+    const float = { ...V43, centre: 'float' as const };
+    const sim = build([PU, RV, G1, float, CY], full, { CY: { force: 1500 } });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    measure(sim, 1);
+    sim.setCmd('V', 0);
+    const m = measure(sim, 3);
+    expect(m.cyl('CY').to).toBeLessThan(1);
+  });
+  it('滑軸有內漏：停久了負載會慢慢下滑', () => {
+    const tandem = { ...V43, centre: 'tandem' as const };
+    const sim = build([PU, RV, G1, tandem, CY], full, { CY: { force: 4000 } }, { RV: 80 });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    measure(sim, 1.5);
+    sim.setCmd('V', 0);
+    measure(sim, 0.3);
+    const m = measure(sim, 30);
+    const drop = m.cyl('CY').from - m.cyl('CY').to;
+    expect(drop).toBeGreaterThan(3);
+    expect(drop).toBeLessThan(20);
+  });
+  it('4/2 閥：放開就縮回', () => {
+    const v42: Comp = { ...at, id: 'V', kind: 'dcv42' };
+    const sim = build([PU, RV, G1, v42, CY], full);
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    measure(sim, 3);
+    expect(sim.mm('CY')).toBeCloseTo(200, 3);
+    sim.setCmd('V', 0);
+    measure(sim, 2.5);
+    expect(sim.mm('CY')).toBeCloseTo(0, 3);
+  });
+  it('單動缸配 3/2 閥：扳住上升，放開靠負載下降', () => {
+    const v32: Comp = { ...at, id: 'V', kind: 'dcv32' };
+    const c1: Comp = { ...at, id: 'CY', kind: 'cyl1', bore: 40, stroke: 150 };
+    const sim = build([PU, RV, G1, v32, c1], [...base, ...hose('PU.P-V.P', 'V.T-PU.T', 'V.A-CY.A')], { CY: { force: 3000 } });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    const up = measure(sim, 1);
+    expect(Math.abs(up.cyl('CY').speed - ((4 / 60) * 1e6) / ((Math.PI / 4) * 1600))).toBeLessThan(2);
+    expect(up.p('CY.A').end).toBeGreaterThan((3000 / ((Math.PI / 4) * 1600)) * 10);
+    expect(up.p('CY.A').end).toBeLessThan((3000 / ((Math.PI / 4) * 1600)) * 10 + 2);
+    measure(sim, 3);
+    expect(sim.mm('CY')).toBeCloseTo(150, 3);
+    sim.setCmd('V', 0);
+    measure(sim, 3);
+    expect(sim.mm('CY')).toBeCloseTo(0, 3);
+  });
+});
+
+describe('速度控制', () => {
+  const V43: Comp = { ...at, id: 'V', kind: 'dcv43', centre: 'closed' };
+  const FC: Comp = { ...at, id: 'FC', kind: 'flowctl', set: 15 };
+  it('入口節流：伸出變慢，多的油走溢流閥；縮回走單向閥不受影響', () => {
+    const hoses = [...base, ...hose('PU.P-V.P', 'V.T-PU.T', 'V.A-FC.A', 'FC.B-CY.A', 'V.B-CY.B')];
+    const sim = build([PU, RV, G1, V43, FC, CY], hoses, { CY: { force: 800 } });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    const out = measure(sim, 1.5);
+    expect(out.cyl('CY').speed).toBeGreaterThan(5);
+    expect(out.cyl('CY').speed).toBeLessThan(60);
+    expect(out.p('G1.P').end).toBeCloseTo(50.7, 0);
+    measure(sim, 40);
+    expect(sim.mm('CY')).toBeCloseTo(200, 3);
+    sim.setCmd('V', -1);
+    const back = measure(sim, 1);
+    expect(-back.cyl('CY').speed).toBeGreaterThan(120);
+  });
+  it('負向負載用入口節流會失控並產生氣穴；出口節流才控制得住', () => {
+    const pull = { CY: { force: -1500 } };
+    const inlet = [...base, ...hose('PU.P-V.P', 'V.T-PU.T', 'V.A-FC.A', 'FC.B-CY.A', 'V.B-CY.B')];
+    const a = build([PU, RV, G1, V43, FC, CY], inlet, pull);
+    a.setPump(true);
+    a.setCmd('V', 1);
+    const bad = measure(a, 0.5);
+    expect(bad.cyl('CY').cav).toBe(true);
+    expect(bad.cyl('CY').speed).toBeGreaterThan(150);
+
+    // 出口節流：節流方向是「缸的 B → 閥的 B」
+    const outlet = [...base, ...hose('PU.P-V.P', 'V.T-PU.T', 'V.A-CY.A', 'CY.B-FC.A', 'FC.B-V.B')];
+    const b = build([PU, RV, G1, V43, FC, CY], outlet, pull);
+    b.setPump(true);
+    b.setCmd('V', 1);
+    const good = measure(b, 1.5);
+    expect(good.cyl('CY').cav).toBe(false);
+    expect(good.cyl('CY').speed).toBeLessThan(60);
+    expect(good.cyl('CY').speed).toBeGreaterThan(5);
+  });
+});
+
+describe('液控單向閥', () => {
+  const float: Comp = { ...at, id: 'V', kind: 'dcv43', centre: 'float' };
+  const PC: Comp = { ...at, id: 'PC', kind: 'pocheck' };
+  const hoses = [...base, ...hose('PU.P-V.P', 'V.T-PU.T', 'V.A-PC.A', 'PC.B-CY.A', 'V.B-CY.B', 'PC.X-V.B')];
+  it('鎖住負載一分鐘不下滑，反向時靠先導壓力打開', () => {
+    const sim = build([PU, RV, G1, float, PC, CY], hoses, { CY: { force: 4000 } }, { RV: 80 });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    measure(sim, 2);
+    expect(sim.mm('CY')).toBeGreaterThan(100);
+    sim.setCmd('V', 0);
+    measure(sim, 0.5);
+    const hold = measure(sim, 60);
+    expect(Math.abs(hold.cyl('CY').from - hold.cyl('CY').to)).toBeLessThan(0.3);
+    sim.setCmd('V', -1);
+    const down = measure(sim, 3);
+    expect(down.cyl('CY').to).toBeLessThan(1);
+    expect(down.fault).toBeNull();
+  });
+  it('先導口沒接：缸放不下來', () => {
+    const sim = build([PU, RV, G1, float, PC, CY], hoses.slice(0, -1), { CY: { force: 4000 } }, { RV: 80 });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    measure(sim, 1.5);
+    const top = sim.mm('CY');
+    sim.setCmd('V', -1);
+    measure(sim, 2);
+    expect(sim.mm('CY')).toBeGreaterThan(top - 2);
+  });
+});
+
+describe('油管流量', () => {
+  it('兩端各只有一條管時，管裡的流量就是泵送出的流量', () => {
+    const sim = build([PU, RV, G1], base);
+    sim.setPump(true);
+    measure(sim, 1);
+    const [toRelief, toTank, toGauge] = sim.hoseFlows();
+    expect(toRelief).toBeCloseTo(sim.lpm('PU'), 2);
+    expect(toTank).toBeCloseTo(sim.lpm('PU'), 2);
+    expect(Math.abs(toGauge)).toBeLessThan(0.01);
+  });
+});

@@ -1,0 +1,563 @@
+/**
+ * 油壓迴路模擬。
+ *
+ * 每一組接在一起的油口是一個「節點」，節點裡的油有一點點可壓縮：流進來的比流出去的多，壓力就上升。
+ * 每個元件依兩端的壓力算出流量（節流口、溢流閥、單向閥），缸依兩側壓力與負載算出速度。
+ * 沒插油管的油口是封閉的（實習台的快速接頭拔開就自動封住）。
+ *
+ * 這是教學用的簡化模型：不算油溫、管路慣性與閥的動態細節，數值只用來說明原理。
+ */
+import { BAR, LPM, PORTS, ref, type Centre, type Circuit, type Comp, type Hose, type Load, type PortRef } from './types';
+
+/** 計算的時間間隔（秒） */
+export const H = 1e-4;
+/** 每個油口附近的油與軟管的柔度（m³/Pa） */
+const C_PORT = 1.5e-13;
+/** 缸的油室多出來的柔度 */
+const C_CHAMBER = 1.5e-13;
+/** 壓力最低只能到接近真空：再低油就會拉出氣泡（氣穴） */
+const P_MIN = -0.9 * BAR;
+const CAV_MIN = 1e-6;
+/** 動力單元的保護壓力：超過就跳脫 */
+export const P_TRIP = 210 * BAR;
+/** 壓差小於這個值時，節流口的流量改成和壓差成正比（層流），計算才穩定 */
+const DP_LAM = 0.2 * BAR;
+
+/** 各元件的大小。流量係數 K：Q = K·√Δp（m³/s、Pa） */
+const K_DCV = 6e-7;
+const K_THROTTLE = 1.5e-7;
+const K_POCHECK = 2e-7;
+/** 溢流閥、單向閥打開後，每多 1 Pa 多流多少 */
+const G_RELIEF = 1e-9;
+const G_CHECK = 5e-10;
+/** 方向閥滑軸的內漏（每個相鄰油口之間） */
+const G_LEAK = 3e-14;
+/** 泵的內漏：壓力越高，送出的油越少 */
+const G_PUMP = 2e-13;
+/** 單向閥的開啟壓力 */
+const P_CRACK = 0.5 * BAR;
+/** 液控單向閥：先導面積是閥座的幾倍 */
+const PILOT_RATIO = 3;
+/** 缸的黏性阻力（N·s/m）與油封摩擦（N） */
+const B_CYL = 2000;
+const F_SEAL = 40;
+/** 滑軸從中位走到底要多久（秒） */
+const T_SPOOL = 0.06;
+
+export const DEFAULTS = { flow: 4, bore: 32, rod: 20, stroke: 200 };
+
+export interface Fault {
+  /** 超壓的節點上有哪些油口 */
+  ports: PortRef[];
+  bar: number;
+}
+
+interface El {
+  c: Comp;
+  /** 各油口所在的節點 */
+  n: number[];
+  /** 滑軸位置 -1…1、指令 */
+  s: number;
+  cmd: number;
+  /** 缸：位置（m）、速度（m/s）、面積（m²）、行程（m） */
+  x: number;
+  v: number;
+  A: number;
+  a: number;
+  L: number;
+  load: Load;
+  /** 目前通過的流量（m³/s），依元件不同代表主要流向 */
+  q: number;
+}
+
+const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
+
+export class Sim {
+  t = 0;
+  pumpOn = false;
+  fault: Fault | null = null;
+  readonly settings: Record<string, number>;
+  private readonly els: El[] = [];
+  private readonly byId = new Map<string, El>();
+  /** 油口 → 節點 */
+  private readonly node = new Map<PortRef, number>();
+  private readonly portList: PortRef[] = [];
+  private nNodes = 0;
+  private p!: Float64Array;
+  private Q!: Float64Array;
+  private G!: Float64Array;
+  private C!: Float64Array;
+  private fixed!: Uint8Array;
+  /** 氣穴留下的空洞體積，要先補滿壓力才會上升 */
+  private hollow!: Float64Array;
+  private cavAt!: Float64Array;
+  /** 每個油口流進節點的流量（m³/s） */
+  private portQ = new Map<PortRef, number>();
+  private readonly hoses: Hose[];
+  /** 每條油管的流量怎麼由油口流量加總而來 */
+  private hosePlan: { sign: number; ports: PortRef[] }[] = [];
+
+  constructor(circuit: Circuit, carry?: Sim) {
+    this.hoses = circuit.hoses;
+    this.settings = { ...circuit.settings };
+    // 油口編號，再把油管兩端併成同一個節點
+    const parent: number[] = [];
+    const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+    const index = new Map<PortRef, number>();
+    for (const c of circuit.comps)
+      for (const port of PORTS[c.kind]) {
+        index.set(ref(c.id, port), parent.length);
+        this.portList.push(ref(c.id, port));
+        parent.push(parent.length);
+      }
+    for (const h of circuit.hoses) {
+      const a = index.get(h.a);
+      const b = index.get(h.b);
+      if (a === undefined || b === undefined) continue;
+      parent[find(a)] = find(b);
+    }
+    const dense = new Map<number, number>();
+    for (const [r, i] of index) {
+      const root = find(i);
+      if (!dense.has(root)) dense.set(root, dense.size);
+      this.node.set(r, dense.get(root)!);
+    }
+    const n = (this.nNodes = dense.size);
+    this.p = new Float64Array(n);
+    this.Q = new Float64Array(n);
+    this.G = new Float64Array(n);
+    this.C = new Float64Array(n);
+    this.fixed = new Uint8Array(n);
+    this.hollow = new Float64Array(n);
+    this.cavAt = new Float64Array(n).fill(-1);
+    for (const r of this.portList) this.C[this.node.get(r)!] += C_PORT;
+
+    for (const c of circuit.comps) {
+      const bore = (c.bore ?? DEFAULTS.bore) / 1000;
+      const rod = (c.rod ?? DEFAULTS.rod) / 1000;
+      const A = (Math.PI / 4) * bore * bore;
+      const el: El = {
+        c,
+        n: PORTS[c.kind].map((port) => this.node.get(ref(c.id, port))!),
+        s: c.kind === 'dcv43' ? 0 : -1,
+        cmd: 0,
+        x: (c.start ?? 0) / 1000,
+        v: 0,
+        A,
+        a: A - (Math.PI / 4) * rod * rod,
+        L: (c.stroke ?? DEFAULTS.stroke) / 1000,
+        load: circuit.loads[c.id] ?? { force: 0 },
+        q: 0,
+      };
+      const old = carry?.byId.get(c.id);
+      if (old && old.c.kind === c.kind) {
+        el.x = clamp(old.x, 0, el.L);
+        el.s = old.s;
+        el.cmd = old.cmd;
+      }
+      if (c.kind === 'power' || c.kind === 'tank') this.fixed[this.node.get(ref(c.id, 'T'))!] = 1;
+      if (c.kind === 'cyl' || c.kind === 'cyl1') for (const i of el.n) this.C[i] += C_CHAMBER;
+      this.els.push(el);
+      this.byId.set(c.id, el);
+    }
+    this.planHoses();
+    this.settle();
+    if (carry) this.t = carry.t;
+  }
+
+  /** 開始之前先讓壓力站穩：吊著或頂著負載的缸，油室裡本來就有壓力。位置不動，只留下壓力。 */
+  private settle() {
+    const x0 = this.els.map((el) => el.x);
+    for (let i = 0; i < 3000; i++) this.sub(H);
+    this.els.forEach((el, i) => {
+      el.x = x0[i];
+      el.v = 0;
+    });
+    this.hollow.fill(0);
+    this.cavAt.fill(-1);
+    this.fault = null;
+    this.t = 0;
+  }
+
+  /** 把每條油管的流量寫成「某一側所有油口流量的總和」：同一個節點上的油管當成一棵樹來算 */
+  private planHoses() {
+    const adj = new Map<PortRef, { to: PortRef; i: number }[]>();
+    this.hoses.forEach((h, i) => {
+      if (!this.node.has(h.a) || !this.node.has(h.b)) return;
+      (adj.get(h.a) ?? adj.set(h.a, []).get(h.a)!).push({ to: h.b, i });
+      (adj.get(h.b) ?? adj.set(h.b, []).get(h.b)!).push({ to: h.a, i });
+    });
+    this.hosePlan = this.hoses.map(() => ({ sign: 0, ports: [] }));
+    const seen = new Set<PortRef>();
+    const walk = (at: PortRef, via: number): PortRef[] => {
+      seen.add(at);
+      const mine = [at];
+      for (const e of adj.get(at) ?? []) {
+        if (e.i === via || seen.has(e.to)) continue;
+        const below = walk(e.to, e.i);
+        // 子樹那一側流進節點的油，都要經過這條管流向這一側
+        this.hosePlan[e.i] = { sign: this.hoses[e.i].a === e.to ? 1 : -1, ports: below };
+        mine.push(...below);
+      }
+      return mine;
+    };
+    for (const start of adj.keys()) if (!seen.has(start)) walk(start, -1);
+  }
+
+  /* ---------- 操作 ---------- */
+
+  setPump(on: boolean) {
+    if (on && this.fault) return;
+    this.pumpOn = on;
+  }
+  /** 方向閥手把：4/3 閥是 -1、0、1；彈簧復歸的閥是 0（放開）或 1（扳住） */
+  setCmd(id: string, pos: number) {
+    const el = this.byId.get(id);
+    if (el) el.cmd = pos;
+  }
+  cmd(id: string): number {
+    return this.byId.get(id)?.cmd ?? 0;
+  }
+  set(id: string, value: number) {
+    this.settings[id] = value;
+  }
+  private setting(c: Comp): number {
+    return this.settings[c.id] ?? c.set ?? (c.kind === 'relief' ? 100 : 100);
+  }
+
+  /* ---------- 計算 ---------- */
+
+  /** 前進 dt 秒 */
+  step(dt: number) {
+    const n = Math.max(1, Math.round(dt / H));
+    for (let i = 0; i < n; i++) this.sub(H);
+  }
+
+  /** 節流口：a 流向 b。把流量與等效導納加到兩個節點上 */
+  private orifice(K: number, a: number, b: number): number {
+    if (K <= 0 || a === b) return 0;
+    const dp = this.p[a] - this.p[b];
+    const mag = Math.abs(dp);
+    const g = mag < DP_LAM ? K / Math.sqrt(DP_LAM) : K / Math.sqrt(mag);
+    const q = g * dp;
+    this.Q[a] -= q;
+    this.Q[b] += q;
+    this.G[a] += g;
+    this.G[b] += g;
+    return q;
+  }
+  /** 線性的通道：q = g·Δp */
+  private linear(g: number, a: number, b: number, offset = 0): number {
+    if (a === b) return 0;
+    const q = g * (this.p[a] - this.p[b] - offset);
+    this.Q[a] -= q;
+    this.Q[b] += q;
+    this.G[a] += g;
+    this.G[b] += g;
+    return q;
+  }
+  /** 只能單向通過、超過開啟壓力才打開的閥座 */
+  private seat(g: number, a: number, b: number, crack: number): number {
+    return this.p[a] - this.p[b] > crack ? this.linear(g, a, b, crack) : 0;
+  }
+
+  private sub(h: number) {
+    const { p, Q, G } = this;
+    Q.fill(0);
+    G.fill(0);
+    for (const el of this.els) this.eval(el, h);
+    for (let i = 0; i < this.nNodes; i++) {
+      if (this.fixed[i]) {
+        p[i] = 0;
+        continue;
+      }
+      let pn = p[i] + (h * Q[i]) / (this.C[i] + h * G[i]);
+      if (this.hollow[i] > 0 || pn < P_MIN) {
+        this.hollow[i] = Math.max(0, this.hollow[i] - h * Q[i]);
+        if (this.hollow[i] > 0) {
+          pn = P_MIN;
+          // 空洞大到 1 mL 以上才算氣穴；封閉油室被負載輕輕拉住的那一點點不算
+          if (this.hollow[i] > CAV_MIN) this.cavAt[i] = this.t;
+        } else if (pn < P_MIN) pn = P_MIN;
+      }
+      p[i] = pn;
+      if (pn > P_TRIP && !this.fault) {
+        this.fault = { ports: this.portList.filter((r) => this.node.get(r) === i), bar: pn / BAR };
+        this.pumpOn = false;
+      }
+    }
+    this.t += h;
+  }
+
+  private eval(el: El, h: number) {
+    const { p } = this;
+    const n = el.n;
+    switch (el.c.kind) {
+      case 'power': {
+        // 定量泵：從油箱吸油送到 P。停機時出口的單向閥擋住倒流。
+        const q = this.pumpOn ? Math.max(0, (el.c.flow ?? DEFAULTS.flow) * LPM - G_PUMP * p[n[0]]) : 0;
+        this.Q[n[0]] += q;
+        this.G[n[0]] += G_PUMP;
+        el.q = q;
+        break;
+      }
+      case 'relief':
+        el.q = this.seat(G_RELIEF, n[0], n[1], this.setting(el.c) * BAR);
+        break;
+      case 'check':
+        el.q = this.seat(G_CHECK, n[0], n[1], P_CRACK);
+        break;
+      case 'throttle':
+      case 'flowctl': {
+        const u = clamp(this.setting(el.c) / 100, 0, 1);
+        el.q = this.orifice(K_THROTTLE * u * u, n[0], n[1]);
+        // 單向節流閥：B 往 A 另外有一顆單向閥可以自由通過
+        if (el.c.kind === 'flowctl') el.q -= this.seat(G_CHECK, n[1], n[0], P_CRACK);
+        break;
+      }
+      case 'pocheck': {
+        // A 往 B 自由通過；B 往 A 要靠先導口 X 的壓力把閥座頂開
+        const free = this.seat(G_CHECK, n[0], n[1], P_CRACK);
+        const push = PILOT_RATIO * p[n[2]] - (p[n[1]] - p[n[0]]) - P_CRACK;
+        // 開度隨先導壓力慢慢增加（30 bar 才全開），放下負載時才會穩穩地節流而不是一開一關
+        const u = clamp(push / (30 * BAR), 0, 1);
+        const back = p[n[1]] > p[n[0]] ? this.orifice(K_POCHECK * u, n[1], n[0]) : 0;
+        el.q = free - back;
+        el.s = u;
+        break;
+      }
+      case 'dcv32':
+      case 'dcv42':
+      case 'dcv43':
+        this.valve(el, h);
+        break;
+      case 'cyl':
+      case 'cyl1': {
+        const two = el.c.kind === 'cyl';
+        const ld = el.load;
+        let ext = ld.force;
+        if (ld.contactAt !== undefined && el.x > ld.contactAt) ext += (ld.contactK ?? 0) * (el.x - ld.contactAt);
+        const F = p[n[0]] * el.A - (two ? p[n[1]] * el.a : 0) - ext;
+        const fc = F_SEAL + (ld.friction ?? 0);
+        let v = Math.abs(F) <= fc ? 0 : (F - Math.sign(F) * fc) / B_CYL;
+        if ((el.x <= 0 && v < 0) || (el.x >= el.L && v > 0)) v = 0;
+        el.v = v;
+        el.x = clamp(el.x + v * h, 0, el.L);
+        this.Q[n[0]] -= el.A * v;
+        this.G[n[0]] += (el.A * el.A) / B_CYL;
+        if (two) {
+          this.Q[n[1]] += el.a * v;
+          this.G[n[1]] += (el.a * el.a) / B_CYL;
+        }
+        el.q = el.A * v;
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  private valve(el: El, h: number) {
+    const n = el.n;
+    const three = el.c.kind === 'dcv43';
+    const target = three ? clamp(el.cmd, -1, 1) : el.cmd > 0 ? 1 : -1;
+    const ds = h / T_SPOOL;
+    el.s = el.s < target ? Math.min(target, el.s + ds) : Math.max(target, el.s - ds);
+    const size = K_DCV * (el.c.size ?? 1);
+    const pos = size * clamp((el.s - 0.25) / 0.6, 0, 1);
+    const neg = size * clamp((-el.s - 0.25) / 0.6, 0, 1);
+    const [P, T, A] = n;
+    if (el.c.kind === 'dcv32') {
+      // 放開：A 通 T。扳住：P 通 A。
+      this.orifice(pos, P, A);
+      this.orifice(neg, A, T);
+      this.linear(G_LEAK, P, A);
+      this.linear(G_LEAK, A, T);
+      return;
+    }
+    const B = n[3];
+    // 正向：P→A、B→T。反向：P→B、A→T。
+    el.q = this.orifice(pos, P, A) - this.orifice(neg, A, T);
+    this.orifice(pos, B, T);
+    this.orifice(neg, P, B);
+    if (three) {
+      const mid = clamp((0.35 - Math.abs(el.s)) / 0.3, 0, 1);
+      const centre: Centre = el.c.centre ?? 'closed';
+      if (mid > 0 && centre !== 'closed') {
+        const K = size * mid;
+        if (centre === 'tandem' || centre === 'open') this.orifice(K, P, T);
+        if (centre === 'float' || centre === 'open') {
+          this.orifice(K, A, T);
+          this.orifice(K, B, T);
+        }
+        if (centre === 'open') {
+          this.orifice(K, P, A);
+          this.orifice(K, P, B);
+        }
+      }
+    }
+    this.linear(G_LEAK, P, A);
+    this.linear(G_LEAK, P, B);
+    this.linear(G_LEAK, A, T);
+    this.linear(G_LEAK, B, T);
+  }
+
+  /* ---------- 讀值 ---------- */
+
+  has(r: PortRef): boolean {
+    return this.node.has(r);
+  }
+  /** 油口的壓力（bar） */
+  bar(r: PortRef): number {
+    const i = this.node.get(r);
+    return i === undefined ? 0 : this.p[i] / BAR;
+  }
+  /** 兩個油口是不是接在一起 */
+  joined(a: PortRef, b: PortRef): boolean {
+    const i = this.node.get(a);
+    return i !== undefined && i === this.node.get(b);
+  }
+  /** 這個油口有沒有通到油箱 */
+  toTank(r: PortRef): boolean {
+    const i = this.node.get(r);
+    return i !== undefined && this.fixed[i] === 1;
+  }
+  /** 缸的位置（mm）與速度（mm/s） */
+  mm(id: string): number {
+    return (this.byId.get(id)?.x ?? 0) * 1000;
+  }
+  mmps(id: string): number {
+    return (this.byId.get(id)?.v ?? 0) * 1000;
+  }
+  strokeMm(id: string): number {
+    return (this.byId.get(id)?.L ?? 0) * 1000;
+  }
+  /** 缸兩側的面積（cm²） */
+  areas(id: string): [number, number] {
+    const el = this.byId.get(id);
+    return el ? [el.A * 1e4, el.a * 1e4] : [0, 0];
+  }
+  /** 滑軸位置：4/3 閥是 -1…1，彈簧復歸的閥是 -1（放開）…1（扳住）；液控單向閥是開度 0…1 */
+  spool(id: string): number {
+    return this.byId.get(id)?.s ?? 0;
+  }
+  /** 元件目前通過的流量（L/min）：泵是送出的油，溢流閥是洩回油箱的油，缸是進入 A 側的油 */
+  lpm(id: string): number {
+    return (this.byId.get(id)?.q ?? 0) / LPM;
+  }
+  /** 節點編號與各節點的壓力（Pa），給量測用 */
+  nodeOf(r: PortRef): number {
+    return this.node.get(r) ?? -1;
+  }
+  pressures(): Float64Array {
+    return this.p;
+  }
+  cylinders(): string[] {
+    return this.els.filter((el) => el.c.kind === 'cyl' || el.c.kind === 'cyl1').map((el) => el.c.id);
+  }
+  /** 這個油口最近有沒有發生氣穴（秒數以內） */
+  cavitated(r: PortRef, within = 0.2): boolean {
+    const i = this.node.get(r);
+    return i !== undefined && this.cavAt[i] >= 0 && this.t - this.cavAt[i] <= within;
+  }
+  /** 溢流閥把油洩回油箱時變成熱的功率（kW） */
+  heatKw(): number {
+    let w = 0;
+    for (const el of this.els) if (el.c.kind === 'relief') w += el.q * (this.p[el.n[0]] - this.p[el.n[1]]);
+    return w / 1000;
+  }
+  /** 每條油管的流量（L/min），正值表示從 a 端流向 b 端 */
+  hoseFlows(): number[] {
+    // 各油口流進節點的流量，要用目前的壓力重算一次
+    const inflow = this.portInflow();
+    return this.hosePlan.map((plan) => {
+      let sum = 0;
+      for (const r of plan.ports) sum += inflow.get(r) ?? 0;
+      return (plan.sign * sum) / LPM;
+    });
+  }
+
+  private portInflow(): Map<PortRef, number> {
+    const out = this.portQ;
+    out.clear();
+    const { p } = this;
+    const flow = (K: number, a: number, b: number) => {
+      if (K <= 0 || a === b) return 0;
+      const dp = p[a] - p[b];
+      const mag = Math.abs(dp);
+      return (mag < DP_LAM ? K / Math.sqrt(DP_LAM) : K / Math.sqrt(mag)) * dp;
+    };
+    for (const el of this.els) {
+      const { c, n } = el;
+      const add = (port: string, q: number) => out.set(ref(c.id, port), (out.get(ref(c.id, port)) ?? 0) + q);
+      const through = (a: string, b: string, q: number) => {
+        add(a, -q);
+        add(b, q);
+      };
+      switch (c.kind) {
+        case 'power':
+          add('P', el.q);
+          add('T', -el.q);
+          break;
+        case 'relief':
+          through('P', 'T', el.q);
+          break;
+        case 'check':
+        case 'throttle':
+        case 'flowctl':
+        case 'pocheck':
+          through('A', 'B', el.q);
+          break;
+        case 'cyl':
+          add('A', -el.A * el.v);
+          add('B', el.a * el.v);
+          break;
+        case 'cyl1':
+          add('A', -el.A * el.v);
+          break;
+        case 'dcv32': {
+          const size = K_DCV * (c.size ?? 1);
+          through('P', 'A', flow(size * clamp((el.s - 0.25) / 0.6, 0, 1), n[0], n[2]));
+          through('A', 'T', flow(size * clamp((-el.s - 0.25) / 0.6, 0, 1), n[2], n[1]));
+          break;
+        }
+        case 'dcv42':
+        case 'dcv43': {
+          const size = K_DCV * (c.size ?? 1);
+          const pos = size * clamp((el.s - 0.25) / 0.6, 0, 1);
+          const neg = size * clamp((-el.s - 0.25) / 0.6, 0, 1);
+          const [P, T, A, B] = n;
+          through('P', 'A', flow(pos, P, A));
+          through('B', 'T', flow(pos, B, T));
+          through('P', 'B', flow(neg, P, B));
+          through('A', 'T', flow(neg, A, T));
+          if (c.kind === 'dcv43') {
+            const K = size * clamp((0.35 - Math.abs(el.s)) / 0.3, 0, 1);
+            const centre = c.centre ?? 'closed';
+            if (centre === 'tandem' || centre === 'open') through('P', 'T', flow(K, P, T));
+            if (centre === 'float' || centre === 'open') {
+              through('A', 'T', flow(K, A, T));
+              through('B', 'T', flow(K, B, T));
+            }
+            if (centre === 'open') {
+              through('P', 'A', flow(K, P, A));
+              through('P', 'B', flow(K, P, B));
+            }
+          }
+          break;
+        }
+        default:
+          break;
+      }
+    }
+    return out;
+  }
+}
+
+/** 由實習台上的元件、油管與設定組成一個迴路 */
+export const circuitOf = (comps: Comp[], hoses: Hose[], settings: Record<string, number>, loads: Record<string, Load> = {}): Circuit => ({
+  comps,
+  hoses,
+  settings,
+  loads,
+});
