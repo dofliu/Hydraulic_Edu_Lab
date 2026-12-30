@@ -12,9 +12,9 @@ import { BAR, LPM, PORTS, ref, type Centre, type Circuit, type Comp, type Hose, 
 /** 計算的時間間隔（秒） */
 export const H = 1e-4;
 /** 每個油口附近的油與軟管的柔度（m³/Pa） */
-const C_PORT = 1.5e-13;
+const C_PORT = 1e-13;
 /** 缸的油室多出來的柔度 */
-const C_CHAMBER = 1.5e-13;
+const C_CHAMBER = 1e-13;
 /** 壓力最低只能到接近真空：再低油就會拉出氣泡（氣穴） */
 const P_MIN = -0.9 * BAR;
 const CAV_MIN = 1e-6;

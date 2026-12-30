@@ -1,0 +1,667 @@
+/** 題庫。每一題：實習台上有什麼、要做到什麼、怎麼檢查、參考接法與分步引導。 */
+import { tr } from '../i18n';
+import type { Step } from '../sim/check';
+import type { Comp } from '../sim/types';
+import { FEED, G1, PU, RV, SUPPLY, f0, f1, h, need, note, type Exercise, type UnitId } from './types';
+
+export const UNITS: { id: UnitId; title: string; text: string }[] = [
+  { id: 'A', title: tr('動力與壓力'), text: tr('泵只負責送油，壓力是負載頂出來的。先學會用溢流閥把壓力關在安全範圍裡。') },
+  { id: 'B', title: tr('方向控制'), text: tr('用方向閥決定油往哪邊走：伸出、縮回、停在半路，還有停下來時泵要不要休息。') },
+  { id: 'C', title: tr('速度控制'), text: tr('速度由流量決定。節流閥裝在進油還是回油，遇到會自己往下掉的負載差很多。') },
+  { id: 'D', title: tr('負載保持'), text: tr('滑軸閥一定會內漏。要讓負載長時間停住不下滑，得靠閥座式的閥。') },
+];
+
+/** 之後要做的單元，先列在首頁讓老師與學生知道課程的全貌 */
+export const PLANNED: { title: string; items: string[] }[] = [
+  { title: tr('速度控制（續）'), items: [tr('旁通節流'), tr('調速閥：負載變了速度不變'), tr('差動迴路：快速前進')] },
+  { title: tr('壓力控制'), items: [tr('配衡閥：穩穩放下重物'), tr('順序閥：先夾緊再加工'), tr('減壓閥：一個泵兩種壓力'), tr('蓄壓器：保壓與緊急動力')] },
+  { title: tr('電氣油壓'), items: [tr('電磁閥與極限開關'), tr('單一循環與連續往復'), tr('兩支缸的順序動作'), tr('用 PLC 控制油壓')] },
+  { title: tr('故障診斷'), items: [tr('壓力上不去'), tr('缸不動或太慢'), tr('負載下滑'), tr('油溫過高')] },
+  { title: tr('綜合案例'), items: [tr('油壓沖床'), tr('堆高機升降'), tr('夾緊與鑽孔'), tr('風力機的油壓變槳與煞車')] },
+];
+
+const cyl = (x: number, y: number, more: Partial<Comp> = {}): Comp => ({
+  id: 'CY',
+  kind: 'cyl',
+  x,
+  y,
+  name: tr('油壓缸'),
+  bore: 32,
+  rod: 20,
+  stroke: 200,
+  ...more,
+});
+
+/* 常用的油口說明 */
+const supplyGuide = [
+  {
+    text: tr('泵的出口 P 接到溢流閥的 P'),
+    why: tr('泵是定量的：只要馬達在轉就一直送油。油沒有地方去，壓力會一路往上衝，所以第一件事永遠是裝溢流閥。'),
+    focus: ['PU.P', 'RV.P'],
+    done: (c: { joined(a: string, b: string): boolean }) => c.joined('PU.P', 'RV.P'),
+  },
+  {
+    text: tr('溢流閥的 T 接回油箱（動力單元的 T）'),
+    why: tr('溢流閥打開後，多出來的油要有路回油箱。'),
+    focus: ['RV.T', 'PU.T'],
+    done: (c: { joined(a: string, b: string): boolean }) => c.joined('RV.T', 'PU.T'),
+  },
+  {
+    text: tr('壓力錶接到泵的出口'),
+    why: tr('壓力錶量的是它接的那一點的壓力，接在泵的出口才看得到系統壓力。'),
+    focus: ['G1.P', 'PU.P'],
+    done: (c: { joined(a: string, b: string): boolean }) => c.joined('G1.P', 'PU.P'),
+  },
+];
+const checkStep = { text: tr('按「檢查」，讓系統照步驟操作一次'), done: (c: { passed: boolean }) => c.passed };
+
+/* ------------------------------------------------------------------ */
+
+const A01: Exercise = {
+  id: 'A-01',
+  unit: 'A',
+  title: tr('第一件事：先裝溢流閥'),
+  brief: tr('泵的出口接上溢流閥與壓力錶，把系統壓力調到 50 bar。'),
+  story: tr(
+    '實習台上有一台動力單元（馬達、泵與油箱）、一顆溢流閥、一支壓力錶。泵一啟動就會不停送油，油沒有出路時壓力會衝到把油管撐破，所以任何油壓迴路的第一步都是裝溢流閥。'
+  ),
+  goals: [tr('泵的出口接溢流閥，溢流閥回油箱'), tr('壓力錶接在泵的出口'), tr('啟動泵，把系統壓力調到 50 bar')],
+  notes: [
+    tr('定量泵送出的是「流量」，不是壓力。壓力是油被擋住時才頂出來的。'),
+    tr('溢流閥設定多少，系統壓力最高就到多少；多的油從 T 回油箱。'),
+    tr('從溢流閥回油箱的油沒有做功，壓力 × 流量全部變成熱：50 bar × 4 L/min ≈ 0.33 kW。'),
+  ],
+  size: [600, 480],
+  comps: [PU(170, 380), RV(400, 240, 30), G1(170, 150)],
+  fixed: [],
+  loads: {},
+  rig: { kind: 'unit' },
+  levers: {},
+  knobs: ['RV'],
+  steps: () => [
+    {
+      name: tr('啟動泵，等壓力穩定'),
+      act: { pump: true },
+      run: 1.5,
+      expect: (m) => {
+        const p = m.p('PU.P').end;
+        return [
+          need(m.sim.joined('G1.P', 'PU.P'), tr('壓力錶接在泵的出口'), tr('壓力錶沒有接在泵的出口，讀不到系統壓力')),
+          need(
+            !m.fault && p > 47 && p < 53,
+            tr('系統壓力 {0} bar，在目標 50 bar 附近', f0(p)),
+            m.fault ? tr('壓力沒有被溢流閥限制住') : tr('系統壓力是 {0} bar，目標是 50 bar：調整溢流閥的設定', f0(p))
+          ),
+        ];
+      },
+    },
+    {
+      name: tr('看油往哪裡去'),
+      run: 0.5,
+      expect: (m) => [
+        need(m.sim.lpm('RV') > 3.5, tr('泵送出的 {0} L/min 全部從溢流閥回油箱，變成 {1} kW 的熱', f1(m.sim.lpm('RV')), m.heat.toFixed(2)), tr('油沒有從溢流閥回油箱')),
+      ],
+    },
+  ],
+  solution: { hoses: [...SUPPLY], settings: { RV: 50 } },
+  guide: [
+    ...supplyGuide,
+    { text: tr('按「啟動」讓泵轉起來，看壓力錶'), done: (c) => c.pumpOn || c.passed },
+    {
+      text: tr('把溢流閥調到 50 bar'),
+      why: tr('轉溢流閥的調整鈕就是在改彈簧的力量：壓力要高過彈簧，閥才會打開。'),
+      done: (c) => Math.abs(c.setting('RV') - 50) <= 2,
+    },
+    checkStep,
+  ],
+};
+
+const A02: Exercise = {
+  id: 'A-02',
+  unit: 'A',
+  title: tr('壓力由負載決定'),
+  brief: tr('用單動缸把 3000 N 的重物頂起來，看壓力錶驗證 p = F ÷ A。'),
+  story: tr(
+    '一支單動缸（缸徑 40 mm，活塞面積 12.6 cm²）要把 3000 N 的重物頂高 150 mm。3/2 方向閥扳住時油進缸、放開時缸裡的油回油箱，重物靠自己的重量降下來。溢流閥現在只設 15 bar。'
+  ),
+  goals: [tr('扳住手把，平台升到頂'), tr('放開手把，平台降回底部'), tr('溢流閥調到 30～45 bar：頂得動，又不會高得離譜')],
+  notes: [
+    tr('帕斯卡原理：p = F ÷ A。3000 N ÷ 12.6 cm² ≈ 23.9 bar，上升時壓力錶就停在這附近，和溢流閥設多少無關。'),
+    tr('溢流閥設得比負載壓力低，油全部從溢流閥跑掉，缸一動也不動。'),
+    tr('缸到頂之後油沒地方去，壓力才會升到溢流閥的設定值。設定只要比負載壓力高三到八成就夠。'),
+  ],
+  size: [760, 560],
+  comps: [
+    PU(150, 462),
+    RV(320, 320, 15),
+    G1(120, 240),
+    { id: 'V1', kind: 'dcv32', x: 500, y: 350, name: tr('3/2 方向閥'), size: 0.25 },
+    { id: 'CY', kind: 'cyl1', x: 660, y: 250, name: tr('單動缸'), bore: 40, stroke: 150, rot: 270, flip: true },
+  ],
+  fixed: [],
+  loads: { CY: { force: 3000 } },
+  rig: { kind: 'lift', cyl: 'CY', variant: 'single' },
+  levers: { V1: { plus: tr('扳住手把（上升）') } },
+  knobs: ['RV'],
+  steps: () => [
+    {
+      name: tr('扳住手把，平台上升'),
+      act: { pump: true, cmd: { V1: 1 } },
+      run: 1.5,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        const p = m.p('PU.P').end;
+        if (c.to > 40) return [note(tr('平台在上升，壓力 {0} bar：3000 N ÷ 12.6 cm² ≈ 23.9 bar，再加上一點摩擦與管路阻力', f0(m.p('CY.A').end)))];
+        const stuck = m.sim.joined('V1.A', 'CY.A') && m.sim.joined('PU.P', 'V1.P') && p < 27 && !m.fault;
+        return [
+          need(
+            false,
+            '',
+            stuck
+              ? tr('壓力只有 {0} bar，推不動 3000 N 的重物（至少要 23.9 bar）：油都從溢流閥跑掉了，把溢流閥調高', f0(p))
+              : tr('平台沒有上升：檢查泵 P → 方向閥 P、方向閥 A → 缸的 A 口這兩條管')
+          ),
+        ];
+      },
+    },
+    {
+      name: tr('升到頂之後'),
+      run: 2.8,
+      expect: (m) => {
+        const p = m.p('PU.P').end;
+        const top = m.cyl('CY').to > 149;
+        return [
+          need(top, tr('平台升到頂（150 mm）'), tr('平台沒有升到頂')),
+          ...(top
+            ? [
+                need(
+                  p >= 29.5 && p <= 46,
+                  tr('到頂後油沒地方去，壓力升到溢流閥的設定 {0} bar', f0(p)),
+                  p > 46
+                    ? tr('到頂後壓力衝到 {0} bar：溢流閥設太高了，調到 30～45 bar 就夠', f0(p))
+                    : tr('溢流閥設定 {0} bar 離負載壓力太近，阻力稍微大一點就頂不動：調到 30～45 bar', f0(p))
+                ),
+              ]
+            : []),
+        ];
+      },
+    },
+    {
+      name: tr('放開手把，平台下降'),
+      act: { cmd: { V1: 0 } },
+      run: 2.5,
+      expect: (m) => [need(m.cyl('CY').to < 1, tr('重物把缸裡的油壓回油箱，平台降到底'), tr('放開手把後平台沒有降下來：方向閥的 T 要接回油箱'))],
+    },
+  ],
+  solution: { hoses: [...SUPPLY, h('PU.P', 'V1.P'), h('V1.T', 'PU.T'), h('V1.A', 'CY.A')], settings: { RV: 35 } },
+  guide: [
+    ...supplyGuide,
+    { text: tr('泵的出口 P 也接到方向閥的 P'), why: tr('同一個油口可以插好幾條管，等於裝了三通。'), focus: ['PU.P', 'V1.P'], done: (c) => c.joined('PU.P', 'V1.P') },
+    { text: tr('方向閥的 T 接回油箱'), focus: ['V1.T', 'PU.T'], done: (c) => c.joined('V1.T', 'PU.T') },
+    { text: tr('方向閥的 A 接到缸的 A 口'), focus: ['V1.A', 'CY.A'], done: (c) => c.joined('V1.A', 'CY.A') },
+    {
+      text: tr('啟動泵、扳住手把試試看：頂不動。算一下需要多少壓力，把溢流閥調到 30～45 bar'),
+      why: tr('p = F ÷ A = 3000 N ÷ 12.6 cm² ≈ 23.9 bar。溢流閥要比這個高，但不用高太多。'),
+      done: (c) => c.setting('RV') >= 30 && c.setting('RV') <= 45,
+    },
+    checkStep,
+  ],
+};
+
+const B01: Exercise = {
+  id: 'B-01',
+  unit: 'B',
+  title: tr('雙動缸：伸出與縮回'),
+  brief: tr('用 4/2 方向閥讓雙動缸伸出、縮回，比較兩個方向的速度。'),
+  story: tr(
+    '送料台用一支雙動缸（缸徑 32 mm、桿徑 20 mm、行程 200 mm）把工件推出去。4/2 方向閥有彈簧：放開手把時 P 通 B、A 通 T；扳住手把時 P 通 A、B 通 T。泵、溢流閥與壓力錶已經接好。'
+  ),
+  goals: [tr('放開手把時缸停在縮回位置'), tr('扳住手把，缸伸出到底'), tr('放開手把，缸自己縮回')],
+  notes: [
+    tr('速度 = 流量 ÷ 面積。泵的流量固定是 4 L/min。'),
+    tr('伸出時油推的是整個活塞（8.04 cm²），縮回時扣掉活塞桿只剩 4.90 cm²，所以縮回比較快，但推力比較小。'),
+    tr('看方向閥的符號：每一格是一個位置，格子裡的箭頭就是油走的路。'),
+  ],
+  size: [760, 560],
+  comps: [PU(150, 462), RV(320, 320, 60), G1(120, 240), { id: 'V1', kind: 'dcv42', x: 540, y: 330, name: tr('4/2 方向閥') }, cyl(500, 120)],
+  fixed: [...SUPPLY],
+  loads: { CY: { force: 0, friction: 300 } },
+  rig: { kind: 'slide', cyl: 'CY' },
+  levers: { V1: { plus: tr('扳住手把（伸出）') } },
+  knobs: [],
+  steps: () => {
+    // 伸出與縮回的速度要跨步驟比較
+    const v = { out: 0, back: 0 };
+    const steps: Step[] = [
+      {
+        name: tr('啟動泵，手把放開'),
+        act: { pump: true },
+        run: 1,
+        expect: (m) => [
+          need(m.cyl('CY').to < 2, tr('缸停在縮回位置'), tr('手把還沒扳，缸就自己伸出去了：A、B 兩條管接反了。放開時 P 通 B，B 要接到缸有活塞桿的那一側')),
+        ],
+      },
+      {
+        name: tr('扳住手把'),
+        act: { cmd: { V1: 1 } },
+        run: 3.2,
+        expect: (m) => {
+          v.out = m.cyl('CY').speed;
+          return [
+            need(
+              m.cyl('CY').to > 199,
+              tr('缸伸出到底，速度 {0} mm/s', f0(v.out)),
+              m.cyl('CY').to < 20
+                ? tr('扳住手把後缸沒有伸出：檢查方向閥 P 有沒有接泵、A 有沒有接到缸的 A 口，缸的 B 口有沒有經過方向閥回油箱')
+                : tr('缸只伸出到 {0} mm', f0(m.cyl('CY').to))
+            ),
+          ];
+        },
+      },
+      {
+        name: tr('放開手把'),
+        act: { cmd: { V1: 0 } },
+        run: 2.5,
+        expect: (m) => {
+          v.back = -m.cyl('CY').speed;
+          const home = m.cyl('CY').to < 1;
+          return [
+            need(home, tr('缸縮回到底，速度 {0} mm/s', f0(v.back)), tr('放開手把後缸沒有縮回：方向閥的 B 要接到缸的 B 口')),
+            ...(home && v.out > 0 ? [note(tr('縮回（{0} mm/s）比伸出（{1} mm/s）快：流量一樣，桿側的面積比較小', f0(v.back), f0(v.out)))] : []),
+          ];
+        },
+      },
+    ];
+    return steps;
+  },
+  solution: { hoses: [...FEED, h('V1.A', 'CY.A'), h('V1.B', 'CY.B')], settings: {} },
+  guide: [
+    { text: tr('泵的出口 P 接到方向閥的 P'), focus: ['PU.P', 'V1.P'], done: (c) => c.joined('PU.P', 'V1.P') },
+    { text: tr('方向閥的 T 接回油箱'), focus: ['V1.T', 'PU.T'], done: (c) => c.joined('V1.T', 'PU.T') },
+    { text: tr('方向閥的 A 接到缸的 A 口（沒有活塞桿的那一側）'), focus: ['V1.A', 'CY.A'], done: (c) => c.joined('V1.A', 'CY.A') },
+    {
+      text: tr('方向閥的 B 接到缸的 B 口（有活塞桿的那一側）'),
+      why: tr('雙動缸兩邊都要接：一邊進油，另一邊的油要有路回油箱，缸才會動。'),
+      focus: ['V1.B', 'CY.B'],
+      done: (c) => c.joined('V1.B', 'CY.B'),
+    },
+    { text: tr('啟動泵，扳住手把再放開，看缸怎麼動'), done: (c) => c.pumpOn || c.passed },
+    checkStep,
+  ],
+};
+
+const holdSteps = (valves: string[], wantUnload: boolean): Step[] => {
+  const all = (pos: number) => Object.fromEntries(valves.map((id) => [id, pos]));
+  return [
+    {
+      name: tr('手把推到「伸出」'),
+      act: { pump: true, cmd: all(1) },
+      run: 1.2,
+      expect: (m) => [
+        need(m.cyl('CY').to > 50, tr('缸在伸出'), tr('手把推到「伸出」時缸沒有伸出：這個位置 P 通 A，A 要接到缸的 A 口，B 接缸的 B 口')),
+      ],
+    },
+    { name: tr('手把回到中位'), act: { cmd: all(0) }, run: 0.4 },
+    {
+      name: tr('在中位停 4 秒'),
+      run: 4,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        const p = m.p('PU.P').avg;
+        const still = Math.abs(c.to - c.from) < 2 && c.to > 20 && c.to < 199;
+        const out = [need(still, tr('缸停在 {0} mm 不動', f0(c.to)), tr('缸沒有停住：4 秒內從 {0} mm 跑到 {1} mm', f0(c.from), f0(c.to)))];
+        if (!wantUnload) out.push(note(tr('注意：停住的時候泵出口還有 {0} bar，油全部從溢流閥回油箱，{1} kW 變成熱。下一題解決這件事。', f0(p), m.heat.toFixed(2))));
+        else
+          out.push(
+            need(
+              p < 8,
+              tr('停住時泵出口只有 {0} bar，泵幾乎不出力', f1(p)),
+              tr('停住時泵出口還有 {0} bar，油全部從溢流閥回油箱，{1} kW 變成熱：換成中位 P 通 T 的那顆閥', f0(p), m.heat.toFixed(2))
+            )
+          );
+        return out;
+      },
+    },
+    {
+      name: tr('手把拉到「縮回」'),
+      act: { cmd: all(-1) },
+      run: 2.2,
+      expect: (m) => [need(m.cyl('CY').to < 1, tr('缸縮回到底'), tr('手把拉到「縮回」時缸沒有回到底'))],
+    },
+  ];
+};
+
+const fourWayGuide = (valve: string) => [
+  { text: tr('泵的出口 P 接到方向閥的 P'), focus: ['PU.P', `${valve}.P`], done: (c: { joined(a: string, b: string): boolean }) => c.joined('PU.P', `${valve}.P`) },
+  { text: tr('方向閥的 T 接回油箱'), focus: [`${valve}.T`, 'PU.T'], done: (c: { joined(a: string, b: string): boolean }) => c.joined(`${valve}.T`, 'PU.T') },
+  { text: tr('方向閥的 A 接缸的 A 口，B 接缸的 B 口'), focus: [`${valve}.A`, 'CY.A', `${valve}.B`, 'CY.B'], done: (c: { joined(a: string, b: string): boolean }) => c.joined(`${valve}.A`, 'CY.A') && c.joined(`${valve}.B`, 'CY.B') },
+];
+
+const B02: Exercise = {
+  id: 'B-02',
+  unit: 'B',
+  title: tr('4/3 閥：停在半路'),
+  brief: tr('用三位置的方向閥，讓缸可以停在行程中間的任何位置。'),
+  story: tr(
+    '滑台要能停在任何位置對準工件。4/2 閥只有兩個位置，缸不是伸到底就是縮到底。換成 4/3 閥：多了一個中位，這一顆的中位四個油口全部封住（中位全閉），缸兩邊的油被關住，就停在原地。'
+  ),
+  goals: [tr('手把推到「伸出」，缸伸出'), tr('手把回中位，缸停在半路不動'), tr('手把拉到「縮回」，缸縮回到底')],
+  notes: [
+    tr('4/3 的意思是 4 個油口、3 個位置。中間那一格畫的是中位時油口怎麼通。'),
+    tr('中位全閉：P、T、A、B 都封住。缸停得住，但泵的油無路可走，只能頂開溢流閥。'),
+    tr('泵在最高壓力下把全部的油擠過溢流閥，是最耗電、最會發熱的狀態。'),
+  ],
+  size: [760, 560],
+  comps: [PU(150, 462), RV(320, 320, 60), G1(120, 240), { id: 'V1', kind: 'dcv43', centre: 'closed', x: 540, y: 330, name: tr('4/3 閥（中位全閉）') }, cyl(500, 120)],
+  fixed: [...SUPPLY],
+  loads: { CY: { force: 0, friction: 300 } },
+  rig: { kind: 'slide', cyl: 'CY' },
+  levers: { V1: { plus: tr('伸出'), minus: tr('縮回') } },
+  knobs: [],
+  steps: () => holdSteps(['V1'], false),
+  solution: { hoses: [...FEED, h('V1.A', 'CY.A'), h('V1.B', 'CY.B')], settings: {} },
+  guide: [...fourWayGuide('V1'), { text: tr('啟動泵，把手把推到「伸出」，走到一半回中位'), done: (c) => c.pumpOn || c.passed }, checkStep],
+};
+
+const B03: Exercise = {
+  id: 'B-03',
+  unit: 'B',
+  title: tr('中位卸載：停住時讓泵休息'),
+  brief: tr('兩顆 4/3 閥中位不同。選對的那一顆，缸停住時泵的壓力要降到 8 bar 以下。'),
+  story: tr(
+    '上一題缸停住的時候，泵還頂著 60 bar 把油擠過溢流閥，機台一停就在燒電、加熱油箱。實習台上現在有兩顆 4/3 閥：一顆中位全閉，一顆中位 P 通 T（中位卸載）。只用其中一顆。'
+  ),
+  goals: [tr('缸可以伸出、縮回，回中位時停在半路'), tr('停住的時候，泵出口的壓力低於 8 bar')],
+  notes: [
+    tr('中位卸載（P 通 T，A、B 封住）：缸一樣被關住，泵的油直接回油箱，壓力只剩管路阻力。'),
+    tr('功率 = 壓力 × 流量。同樣 4 L/min，60 bar 是 0.4 kW，1 bar 不到 0.01 kW。'),
+    tr('選方向閥時先問：停下來的時候，缸要鎖住還是放鬆？泵要保持壓力還是卸載？'),
+  ],
+  size: [820, 560],
+  comps: [
+    PU(150, 462),
+    RV(310, 320, 60),
+    G1(120, 240),
+    { id: 'V1', kind: 'dcv43', centre: 'closed', x: 470, y: 420, name: tr('4/3 閥（中位全閉）') },
+    { id: 'V2', kind: 'dcv43', centre: 'tandem', x: 630, y: 280, name: tr('4/3 閥（中位 P 通 T）') },
+    cyl(520, 110),
+  ],
+  fixed: [...SUPPLY],
+  loads: { CY: { force: 0, friction: 300 } },
+  rig: { kind: 'slide', cyl: 'CY' },
+  levers: { V1: { plus: tr('伸出'), minus: tr('縮回') }, V2: { plus: tr('伸出'), minus: tr('縮回') } },
+  knobs: [],
+  steps: () => holdSteps(['V1', 'V2'], true),
+  solution: { hoses: [h('PU.P', 'V2.P'), h('V2.T', 'PU.T'), h('V2.A', 'CY.A'), h('V2.B', 'CY.B')], settings: {} },
+  guide: [
+    {
+      text: tr('看兩顆閥中間那一格：哪一顆在中位時 P 和 T 是通的？'),
+      why: tr('中位全閉的那一格畫四個封住的短橫線；中位卸載的那一格，P 和 T 之間畫了一條通路。'),
+      done: (c) => c.joined('PU.P', 'V2.P') || c.joined('PU.P', 'V1.P'),
+    },
+    ...fourWayGuide('V2'),
+    { text: tr('啟動泵，讓缸停在半路，看壓力錶是不是掉到接近 0'), done: (c) => c.pumpOn || c.passed },
+    checkStep,
+  ],
+};
+
+const FC = (x: number, y: number, more: Partial<Comp> = {}): Comp => ({ id: 'FC', kind: 'flowctl', x, y, name: tr('單向節流閥'), set: 100, range: [0, 100], ...more });
+const V43 = (x: number, y: number): Comp => ({ id: 'V1', kind: 'dcv43', centre: 'closed', x, y, name: tr('4/3 閥（中位全閉）') });
+
+const C01: Exercise = {
+  id: 'C-01',
+  unit: 'C',
+  title: tr('入口節流：慢慢進給'),
+  brief: tr('在進油路裝單向節流閥，把伸出速度調到 20～30 mm/s，縮回照樣全速。'),
+  story: tr(
+    '鑽孔進給要慢、退刀要快。缸伸出時頂著 1000 N 的切削阻力。把單向節流閥裝在缸的進油口：伸出時油被節流口限制，縮回時油走旁邊的單向閥，不受限制。方向閥的進油與回油已經接好。'
+  ),
+  goals: [tr('伸出速度調到 20～30 mm/s'), tr('縮回速度維持在 100 mm/s 以上'), tr('節流閥裝在進油這一側（入口節流）')],
+  notes: [
+    tr('單向節流閥的符號裡有一個節流口和一顆單向閥。A → B 只能走節流口，B → A 單向閥會打開。'),
+    tr('泵還是送 4 L/min，缸只吃得下一部分，多的油只能頂開溢流閥回油箱，所以進給時泵壓等於溢流閥設定。'),
+    tr('節流口流過多少油，看開度也看兩端的壓差。負載變重，壓差變小，速度就會變慢。'),
+  ],
+  size: [760, 580],
+  comps: [PU(150, 482), RV(320, 340, 60), G1(120, 260), V43(540, 400), FC(430, 250), cyl(500, 110)],
+  fixed: [...SUPPLY, ...FEED],
+  loads: { CY: { force: 1000, friction: 100 } },
+  rig: { kind: 'slide', cyl: 'CY', variant: 'drill' },
+  levers: { V1: { plus: tr('伸出（進給）'), minus: tr('縮回（退刀）') } },
+  knobs: ['FC'],
+  steps: () => [
+    {
+      name: tr('手把推到「伸出」，量進給速度'),
+      act: { pump: true, cmd: { V1: 1 } },
+      run: 3,
+      expect: (m) => {
+        const v = m.cyl('CY').speed;
+        const back = m.p('CY.B').avg;
+        if (m.cyl('CY').to < 2) return [need(false, '', tr('缸沒有伸出：方向閥 A → 節流閥 → 缸的 A 口，以及方向閥 B → 缸的 B 口，都要接起來。節流閥開度是 0 的話油也過不去'))];
+        return [
+          need(
+            v >= 20 && v <= 30,
+            tr('進給速度 {0} mm/s，在 20～30 mm/s 之內', f0(v)),
+            v > 70
+              ? tr('進給速度 {0} mm/s，幾乎是全速：節流口沒有擋到進油。檢查方向（A → B 才會節流）和開度', f0(v))
+              : v > 30
+                ? tr('進給速度 {0} mm/s，目標 20～30 mm/s：開度再關小一點', f0(v))
+                : tr('進給速度 {0} mm/s，目標 20～30 mm/s：開度再開大一點', f0(v))
+          ),
+          need(
+            back < 15,
+            tr('泵壓 {0} bar：缸吃不下的油從溢流閥回油箱', f0(m.p('PU.P').avg)),
+            tr('桿側壓力升到 {0} bar：現在節流的是回油（出口節流）。這一題要把節流閥裝在缸的 A 口這一側', f0(back))
+          ),
+        ];
+      },
+    },
+    { name: tr('繼續伸到底'), run: 9 },
+    {
+      name: tr('手把拉到「縮回」，量退刀速度'),
+      act: { cmd: { V1: -1 } },
+      run: 2.2,
+      expect: (m) => {
+        const v = -m.cyl('CY').speed;
+        return [
+          need(
+            v > 100 && m.cyl('CY').to < 1,
+            tr('退刀速度 {0} mm/s，油走單向閥全速回來', f0(v)),
+            tr('退刀只有 {0} mm/s：回程應該走單向閥。單向節流閥的方向反了，或是裝到不該節流的那條管', f0(v))
+          ),
+        ];
+      },
+    },
+  ],
+  solution: { hoses: [h('V1.A', 'FC.A'), h('FC.B', 'CY.A'), h('V1.B', 'CY.B')], settings: { FC: 25 } },
+  guide: [
+    {
+      text: tr('方向閥的 A 接到單向節流閥的 A'),
+      why: tr('油從 A 進去、B 出來的方向會被節流。'),
+      focus: ['V1.A', 'FC.A'],
+      done: (c) => c.joined('V1.A', 'FC.A'),
+    },
+    { text: tr('單向節流閥的 B 接到缸的 A 口'), focus: ['FC.B', 'CY.A'], done: (c) => c.joined('FC.B', 'CY.A') },
+    { text: tr('方向閥的 B 直接接到缸的 B 口'), focus: ['V1.B', 'CY.B'], done: (c) => c.joined('V1.B', 'CY.B') },
+    {
+      text: tr('啟動泵、推到「伸出」，一邊看速度一邊調節流閥的開度，調到 20～30 mm/s'),
+      why: tr('現場也是這樣調：先全開，讓缸動起來，再慢慢關小。'),
+      done: (c) => c.setting('FC') < 100 && c.pumpOn,
+    },
+    checkStep,
+  ],
+};
+
+const C02: Exercise = {
+  id: 'C-02',
+  unit: 'C',
+  title: tr('出口節流：管住會往下掉的負載'),
+  brief: tr('缸朝下吊著重物。節流閥要裝在回油側，下降速度才控制得住。'),
+  story: tr(
+    '壓床的滑塊吊在缸的下面，連模具重 1500 N。要它慢慢往下走（缸伸出），重物卻會自己拖著缸往下掉。用上一題的入口節流試試看就知道：進油被限制了，缸還是被重物拉著跑，進油那一側被抽成真空。這一題把節流閥改裝在回油側。'
+  ),
+  goals: [tr('下降（缸伸出）速度調到 20～30 mm/s，而且不能被負載拖著跑'), tr('回中位時停得住'), tr('上升（缸縮回）速度在 100 mm/s 以上')],
+  notes: [
+    tr('負載的方向和運動方向相同，叫負向負載。這時候要擋的是「出去的油」，所以節流閥裝在回油側。'),
+    tr('入口節流擋不住負向負載：缸跑得比進油快，進油側壓力掉到真空，油裡的空氣被拉出來，這就是氣穴。'),
+    tr('出口節流時桿側壓力會比泵壓還高：泵從上面推、重物也往下拉，全部壓在面積比較小的桿側。選油管與缸的耐壓時要算進去。'),
+  ],
+  size: [760, 600],
+  comps: [PU(150, 502), RV(320, 360, 60), G1(120, 280), V43(450, 420), FC(600, 330), cyl(660, 140, { rot: 90 })],
+  fixed: [...SUPPLY, ...FEED],
+  loads: { CY: { force: -1500, friction: 60 } },
+  rig: { kind: 'ram', cyl: 'CY' },
+  levers: { V1: { plus: tr('下降（伸出）'), minus: tr('上升（縮回）') } },
+  knobs: ['FC'],
+  steps: () => [
+    {
+      name: tr('手把推到「下降」，量速度'),
+      act: { pump: true, cmd: { V1: 1 } },
+      run: 3,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        if (c.to < 2) return [need(false, '', tr('滑塊沒有往下走：方向閥 A 要接缸的 A 口，缸的 B 口要經過節流閥回到方向閥的 B。節流閥開度是 0 的話油出不來'))];
+        if (c.cav)
+          return [
+            need(
+              false,
+              '',
+              tr('重物拖著缸往下衝（{0} mm/s），進油側被抽成真空：節流閥沒有擋住缸 B 口出來的油。出口節流的接法是「缸的 B → 節流閥的 A，節流閥的 B → 方向閥的 B」', f0(c.speed))
+            ),
+          ];
+        return [
+          need(
+            c.speed >= 20 && c.speed <= 30,
+            tr('下降速度 {0} mm/s，在 20～30 mm/s 之內，沒有被負載拖著跑', f0(c.speed)),
+            c.speed > 30 ? tr('下降速度 {0} mm/s，目標 20～30 mm/s：開度再關小一點', f0(c.speed)) : tr('下降速度 {0} mm/s，目標 20～30 mm/s：開度再開大一點', f0(c.speed))
+          ),
+          note(tr('桿側壓力 {0} bar，比泵壓 {1} bar 還高：這就是出口節流的增壓', f0(m.p('CY.B').avg), f0(m.p('PU.P').avg))),
+        ];
+      },
+    },
+    { name: tr('手把回到中位'), act: { cmd: { V1: 0 } }, run: 0.4 },
+    {
+      name: tr('在中位停 3 秒'),
+      run: 3,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        return [need(Math.abs(c.to - c.from) < 2 && c.to < 199, tr('滑塊停在 {0} mm', f0(c.to)), tr('滑塊沒有停住：3 秒內從 {0} mm 跑到 {1} mm', f0(c.from), f0(c.to)))];
+      },
+    },
+    {
+      name: tr('手把拉到「上升」'),
+      act: { cmd: { V1: -1 } },
+      run: 2.5,
+      expect: (m) => {
+        const v = -m.cyl('CY').speed;
+        return [need(v > 100 && m.cyl('CY').to < 1, tr('上升速度 {0} mm/s，油走單向閥全速進缸', f0(v)), tr('上升只有 {0} mm/s：往上時油應該走單向閥。單向節流閥的方向反了', f0(v)))];
+      },
+    },
+  ],
+  solution: { hoses: [h('V1.A', 'CY.A'), h('CY.B', 'FC.A'), h('FC.B', 'V1.B')], settings: { FC: 15 } },
+  guide: [
+    { text: tr('方向閥的 A 直接接到缸的 A 口（上面那一側）'), focus: ['V1.A', 'CY.A'], done: (c) => c.joined('V1.A', 'CY.A') },
+    {
+      text: tr('缸的 B 口接到單向節流閥的 A'),
+      why: tr('下降時油從缸的 B 口出來。讓它走 A → B 的方向，才會被節流。'),
+      focus: ['CY.B', 'FC.A'],
+      done: (c) => c.joined('CY.B', 'FC.A'),
+    },
+    { text: tr('單向節流閥的 B 接到方向閥的 B'), focus: ['FC.B', 'V1.B'], done: (c) => c.joined('FC.B', 'V1.B') },
+    { text: tr('啟動泵、推到「下降」，把開度調到速度落在 20～30 mm/s'), done: (c) => c.setting('FC') < 100 && c.pumpOn },
+    checkStep,
+  ],
+};
+
+const D01: Exercise = {
+  id: 'D-01',
+  unit: 'D',
+  title: tr('液控單向閥：鎖住負載'),
+  brief: tr('升降台頂著 4000 N 要停一分鐘不下滑。在缸和方向閥之間裝液控單向閥。'),
+  story: tr(
+    '升降台頂著 4000 N 的重物，升到定位後要停著等人上下料。方向閥的滑軸和閥體之間有間隙，油會一點一點漏過去，重物就慢慢往下沉。液控單向閥是閥座式的，關上就不漏；要放下來的時候，用另一條管的壓力（先導口 X）把它頂開。'
+  ),
+  goals: [tr('升降台升得上去'), tr('手把回中位後撐住 60 秒，下滑不到 0.5 mm'), tr('手把拉到「下降」時放得下來')],
+  notes: [
+    tr('液控單向閥：A → B 自由通過；B → A 平常不通，先導口 X 有壓力才會被頂開。'),
+    tr('先導口接到缸的另一側：下降時那一條管有壓力，剛好用來開閥。'),
+    tr('搭配的方向閥中位要讓 A、B 通油箱（中位浮動）。如果中位把油關住，先導口的壓力洩不掉，單向閥就關不緊。'),
+    tr('很重的負載用液控單向閥放下來容易一頓一頓，實際上會再加節流閥或改用配衡閥。'),
+  ],
+  size: [780, 600],
+  comps: [
+    PU(150, 502),
+    RV(320, 360, 80),
+    G1(120, 280),
+    { id: 'V1', kind: 'dcv43', centre: 'float', x: 440, y: 440, name: tr('4/3 閥（中位浮動）') },
+    { id: 'PC', kind: 'pocheck', x: 500, y: 290, name: tr('液控單向閥') },
+    cyl(690, 270, { rot: 270, flip: true }),
+  ],
+  fixed: [...SUPPLY, ...FEED],
+  loads: { CY: { force: 4000 } },
+  rig: { kind: 'lift', cyl: 'CY', variant: 'double' },
+  levers: { V1: { plus: tr('上升'), minus: tr('下降') } },
+  knobs: [],
+  steps: () => [
+    {
+      name: tr('手把推到「上升」'),
+      act: { pump: true, cmd: { V1: 1 } },
+      run: 1.5,
+      expect: (m) => [
+        need(m.cyl('CY').to > 80, tr('升降台在上升，壓力 {0} bar', f0(m.p('CY.A').end)), tr('升降台升不上去：液控單向閥自由通過的方向是 A → B，B 要朝向缸的 A 口；方向閥的 B 接缸的 B 口')),
+      ],
+    },
+    { name: tr('手把回到中位'), act: { cmd: { V1: 0 } }, run: 0.5 },
+    {
+      name: tr('撐住 60 秒'),
+      run: 60,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        const drop = c.from - c.to;
+        return [
+          need(
+            drop < 0.5 && c.from > 50,
+            tr('60 秒後還在 {0} mm，沒有下滑', f0(c.to)),
+            c.to < 1
+              ? tr('重物掉回底部了：這顆方向閥中位是 A、B 通油箱，要靠液控單向閥擋在缸的 A 口前面')
+              : tr('60 秒下滑了 {0} mm：缸的 A 口和方向閥之間要隔著液控單向閥，而且先導口不能留著壓力', f1(drop))
+          ),
+        ];
+      },
+    },
+    {
+      name: tr('手把拉到「下降」'),
+      act: { cmd: { V1: -1 } },
+      run: 3,
+      expect: (m) => [
+        need(
+          m.cyl('CY').to < 1,
+          tr('先導壓力把單向閥頂開，升降台降到底'),
+          tr('放不下來：液控單向閥要靠先導口 X 的壓力才會反向打開。X 要接到下降時有壓力的那條管（方向閥 B 到缸 B 口）')
+        ),
+      ],
+    },
+  ],
+  solution: { hoses: [h('V1.A', 'PC.A'), h('PC.B', 'CY.A'), h('V1.B', 'CY.B'), h('PC.X', 'V1.B')], settings: {} },
+  guide: [
+    { text: tr('方向閥的 A 接到液控單向閥的 A'), focus: ['V1.A', 'PC.A'], done: (c) => c.joined('V1.A', 'PC.A') },
+    {
+      text: tr('液控單向閥的 B 接到缸的 A 口'),
+      why: tr('上升時油從 A 往 B 自由通過；停下來時缸裡的油想從 B 往 A 回去，被閥座擋住。'),
+      focus: ['PC.B', 'CY.A'],
+      done: (c) => c.joined('PC.B', 'CY.A'),
+    },
+    { text: tr('方向閥的 B 接到缸的 B 口'), focus: ['V1.B', 'CY.B'], done: (c) => c.joined('V1.B', 'CY.B') },
+    {
+      text: tr('先導口 X 也接到方向閥 B 這條管'),
+      why: tr('下降時這條管有壓力，壓力經過 X 把單向閥頂開，缸裡的油才出得來。'),
+      focus: ['PC.X', 'V1.B'],
+      done: (c) => c.joined('PC.X', 'V1.B'),
+    },
+    { text: tr('啟動泵，升到一半回中位，再放下來'), done: (c) => c.pumpOn || c.passed },
+    checkStep,
+  ],
+};
+
+export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, D01];
+export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id);

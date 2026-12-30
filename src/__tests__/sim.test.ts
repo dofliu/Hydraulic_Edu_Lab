@@ -241,3 +241,32 @@ describe('油管流量', () => {
     expect(Math.abs(toGauge)).toBeLessThan(0.01);
   });
 });
+
+describe('數值穩定', () => {
+  it('穩定狀態下壓力不會自己抖動', () => {
+    const V43: Comp = { ...at, id: 'V', kind: 'dcv43', centre: 'closed' };
+    const FC: Comp = { ...at, id: 'FC', kind: 'flowctl', set: 25 };
+    const PC: Comp = { ...at, id: 'PC', kind: 'pocheck' };
+    const cases: [Comp[], Hose[], Record<string, Load>, number][] = [
+      [[PU, RV, G1], base, {}, 0],
+      [[PU, RV, G1, V43, FC, CY], [...base, ...hose('PU.P-V.P', 'V.T-PU.T', 'V.A-FC.A', 'FC.B-CY.A', 'V.B-CY.B')], { CY: { force: 1000 } }, 1],
+      [[PU, RV, G1, V43, FC, CY], [...base, ...hose('PU.P-V.P', 'V.T-PU.T', 'V.A-CY.A', 'CY.B-FC.A', 'FC.B-V.B')], { CY: { force: -1500 } }, 1],
+      [[PU, RV, G1, V43, PC, CY], [...base, ...hose('PU.P-V.P', 'V.T-PU.T', 'V.A-PC.A', 'PC.B-CY.A', 'V.B-CY.B', 'PC.X-V.B')], { CY: { force: 3000, friction: 0 } }, -1],
+    ];
+    for (const [comps, hoses, loads, cmd] of cases) {
+      const sim = build(comps, hoses, loads, { RV: 60 });
+      sim.setPump(true);
+      if (cmd < 0) {
+        sim.setCmd('V', 1);
+        measure(sim, 2);
+      }
+      sim.setCmd('V', cmd);
+      // 壓力要一點時間才站穩（節流口小，油室像一顆小彈簧）
+      measure(sim, 1.2);
+      const m = measure(sim, 0.3);
+      for (const port of ['PU.P', 'CY.A', 'CY.B'])
+        if (sim.has(port)) expect(m.p(port).max - m.p(port).min, `${port} ${hoses.length}`).toBeLessThan(0.3);
+    }
+  });
+});
+
