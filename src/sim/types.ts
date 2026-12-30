@@ -35,6 +35,8 @@ export interface Comp {
   /** 符號順時針轉幾度（0、90、180、270），以及要不要上下翻面（讓油口換到另一側） */
   rot?: number;
   flip?: boolean;
+  /** 實習台上名稱放哪一側（不給就照元件種類決定） */
+  label?: 'left' | 'right' | 'above' | 'below';
   /** 閥的通徑比例：1 是標準大小，越小壓降越大 */
   size?: number;
   /** 泵的流量（L/min） */

@@ -1,0 +1,216 @@
+/** 元件的油壓符號（依 ISO 1219 的畫法簡化）。座標以元件中心為原點，旋轉與翻面由實習台處理。 */
+import React from 'react';
+import type { Centre, Comp } from '../sim/types';
+import { STROKE_PX, pressureColor } from './geometry';
+
+export const INK = '#1F2A33';
+
+/** 畫面需要的即時狀態 */
+export interface Live {
+  pump: boolean;
+  /** 滑軸位置 -1…1；液控單向閥是開度 0…1 */
+  spool: number;
+  /** 缸伸出的比例 0…1 */
+  frac: number;
+  /** 各油口的壓力（bar） */
+  bar: Record<string, number>;
+  /** 通過的流量（L/min） */
+  flow: number;
+  /** 負載的力（N） */
+  load: number;
+}
+
+type BoxKind = 'par' | 'cross' | 'p2a' | 'a2t' | Centre;
+
+const stub = (x: number, y: number) => {
+  const inner = y > 0 ? y - 9 : y + 9;
+  return `M${x},${y} V${inner} M${x - 5},${inner} H${x + 5}`;
+};
+
+function Box({ kind, at }: { kind: BoxKind; at: number }) {
+  let plain = '';
+  let arrows: string[] = [];
+  switch (kind) {
+    case 'par':
+      arrows = ['M-16,24 V-19', 'M16,-24 V19'];
+      break;
+    case 'cross':
+      arrows = ['M-16,24 L13,-19', 'M-16,-24 L13,19'];
+      break;
+    case 'p2a':
+      arrows = ['M-16,24 V-19'];
+      plain = stub(16, 24);
+      break;
+    case 'a2t':
+      arrows = ['M-16,-24 L13,19'];
+      plain = stub(-16, 24);
+      break;
+    case 'closed':
+      plain = [stub(-16, 24), stub(16, 24), stub(-16, -24), stub(16, -24)].join(' ');
+      break;
+    case 'tandem':
+      plain = `M-16,24 V8 H16 V24 ${stub(-16, -24)} ${stub(16, -24)}`;
+      break;
+    case 'open':
+      plain = 'M-16,24 V-24 M16,24 V-24 M-16,0 H16';
+      break;
+    case 'float':
+      plain = `M-16,-24 V0 H16 M16,-24 V24 ${stub(-16, 24)}`;
+      break;
+  }
+  return (
+    <g transform={`translate(${at},0)`}>
+      <rect x={-32} y={-24} width={64} height={48} fill="#FFFFFF" />
+      {plain && <path d={plain} />}
+      {arrows.map((d) => (
+        <path key={d} d={d} markerEnd="url(#bn-arrow)" />
+      ))}
+    </g>
+  );
+}
+
+const SPRING = 'l3,-6 l5,12 l5,-12 l5,12 l3,-6';
+
+export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement {
+  switch (c.kind) {
+    case 'power':
+      return (
+        <g>
+          <path d="M-30,-52 V-17 M-30,17 V32 M-42,26 V36 H-18 V26 M30,-52 V32 M18,26 V36 H42 V26" />
+          <path d="M-13,0 H-1" strokeWidth={4} />
+          <circle cx={-30} cy={0} r={17} fill="#FFFFFF" />
+          <path d="M-30,-17 l-7,11 h14 z" fill={INK} stroke="none" />
+          <circle cx={12} cy={0} r={13} fill={live.pump ? '#19C37D' : '#FFFFFF'} />
+          <text x={12} y={5} textAnchor="middle" className="bn-sym-text">
+            M
+          </text>
+        </g>
+      );
+    case 'tank':
+      return <path d="M0,-18 V8 M-14,2 V12 H14 V2" />;
+    case 'relief': {
+      const open = live.flow > 0.05;
+      return (
+        <g>
+          <path d="M0,-36 V-15 M0,15 V36" />
+          <rect x={-15} y={-15} width={30} height={30} fill="#FFFFFF" />
+          <path d={`M${open ? 0 : -7},11 V-9`} markerEnd="url(#bn-arrow)" stroke={open ? '#E2694A' : INK} />
+          <path d={`M15,0 ${SPRING}`} />
+          <path d="M11,12 L33,-13" markerEnd="url(#bn-arrow)" />
+          <path d="M0,-27 H-26 V0 H-15" strokeDasharray="4 3" />
+        </g>
+      );
+    }
+    case 'gauge': {
+      const frac = Math.max(0, Math.min(1, (live.bar.P ?? 0) / 160));
+      const a = ((-120 + frac * 240) * Math.PI) / 180;
+      const ticks = [0, 40, 80, 120, 160].map((v) => {
+        const t = ((-120 + (v / 160) * 240) * Math.PI) / 180;
+        return `M${Math.sin(t) * 18},${-4 - Math.cos(t) * 18} L${Math.sin(t) * 22},${-4 - Math.cos(t) * 22}`;
+      });
+      return (
+        <g>
+          <path d="M0,18 V30" />
+          <circle cx={0} cy={-4} r={22} fill="#FFFFFF" />
+          <path d={ticks.join(' ')} strokeWidth={1.5} />
+          <path d={`M0,-4 L${Math.sin(a) * 17},${-4 - Math.cos(a) * 17}`} stroke="#E5432D" strokeWidth={2.5} />
+          <circle cx={0} cy={-4} r={2.5} fill={INK} stroke="none" />
+        </g>
+      );
+    }
+    case 'dcv43':
+      return (
+        <g>
+          <path d="M-16,34 V24 M16,34 V24 M-16,-34 V-24 M16,-34 V-24" />
+          <g transform={`translate(${live.spool * 64},0)`}>
+            <Box kind="par" at={-64} />
+            <Box kind={c.centre ?? 'closed'} at={0} />
+            <Box kind="cross" at={64} />
+            <rect x={-96} y={-24} width={192} height={48} />
+            <path d="M-32,-24 V24 M32,-24 V24" />
+            <path d="M-96,0 H-104 L-113,-17" />
+            <circle cx={-113} cy={-17} r={4} fill={INK} />
+            <path d="M96,-9 H108 V9 H96 M100,-9 v4 M104,-9 v4" />
+          </g>
+        </g>
+      );
+    case 'dcv42':
+    case 'dcv32': {
+      const three = c.kind === 'dcv32';
+      return (
+        <g>
+          <path d={three ? 'M-16,34 V24 M16,34 V24 M-16,-34 V-24' : 'M-16,34 V24 M16,34 V24 M-16,-34 V-24 M16,-34 V-24'} />
+          <g transform={`translate(${((live.spool + 1) / 2) * 64},0)`}>
+            <Box kind={three ? 'p2a' : 'par'} at={-64} />
+            <Box kind={three ? 'a2t' : 'cross'} at={0} />
+            <rect x={-96} y={-24} width={128} height={48} />
+            <path d="M-32,-24 V24" />
+            <path d="M-96,0 H-102 L-109,-15" />
+            <circle cx={-109} cy={-15} r={4} fill={INK} />
+            <path d={`M32,0 ${SPRING}`} />
+          </g>
+        </g>
+      );
+    }
+    case 'cyl':
+    case 'cyl1': {
+      const px = -100 + Math.max(0, Math.min(1, live.frac)) * STROKE_PX;
+      const two = c.kind === 'cyl';
+      const pull = live.load < 0;
+      return (
+        <g>
+          <rect x={-110} y={-20} width={px - 4 + 110} height={40} fill={pressureColor(live.bar.A ?? 0)} fillOpacity={0.4} stroke="none" />
+          {two && <rect x={px + 4} y={-20} width={90 - px - 4} height={40} fill={pressureColor(live.bar.B ?? 0)} fillOpacity={0.4} stroke="none" />}
+          <rect x={px + 4} y={-5} width={190} height={10} fill="#D5DDE0" />
+          <rect x={-110} y={-20} width={200} height={40} />
+          <rect x={px - 4} y={-20} width={8} height={40} fill={INK} />
+          <rect x={px + 194} y={-13} width={6} height={26} fill={INK} />
+          <path d={two ? 'M-92,20 V30 M72,20 V30' : 'M-92,20 V30 M72,20 v7 m-4,0 h8'} />
+          {live.load !== 0 && (
+            <path d={pull ? `M${px + 208},0 H${px + 232}` : `M${px + 236},0 H${px + 212}`} stroke="#E2694A" strokeWidth={3} markerEnd="url(#bn-force)" />
+          )}
+        </g>
+      );
+    }
+    case 'check': {
+      const open = live.flow > 0.05 ? 3 : 0;
+      return (
+        <g>
+          <path d="M-30,0 H-10 M-10,0 L1,-9 M-10,0 L1,9 M9,0 H30" />
+          <circle cx={2 + open} cy={0} r={5.5} fill="#FFFFFF" />
+        </g>
+      );
+    }
+    case 'throttle':
+      return (
+        <g>
+          <path d="M-30,0 H30 M-10,-13 Q0,-4 10,-13 M-10,13 Q0,4 10,13" />
+          <path d="M-13,15 L13,-17" markerEnd="url(#bn-arrow)" />
+        </g>
+      );
+    case 'flowctl': {
+      const open = live.flow < -0.05 ? -3 : 0;
+      return (
+        <g>
+          <rect x={-31} y={-29} width={62} height={58} strokeDasharray="9 3 2 3" strokeWidth={1.2} />
+          <path d="M-40,0 H-24 M24,0 H40 M-24,-14 V14 M24,-14 V14 M-24,-14 H24 M-8,-23 Q0,-16 8,-23 M-8,-5 Q0,-12 8,-5" />
+          <path d="M-11,-3 L11,-26" markerEnd="url(#bn-arrow)" />
+          <path d="M24,14 H10 M10,14 L-1,5 M10,14 L-1,23 M-9,14 H-24" />
+          <circle cx={-2 + open} cy={14} r={5.5} fill="#FFFFFF" />
+        </g>
+      );
+    }
+    case 'pocheck': {
+      const open = live.flow > 0.05 || live.spool > 0.02 ? 3 : 0;
+      return (
+        <g>
+          <path d="M-34,0 H-10 M-10,0 L1,-9 M-10,0 L1,9 M9,0 H34" />
+          <path d="M0,30 V9" strokeDasharray="4 3" stroke={live.spool > 0.02 ? '#E2694A' : INK} />
+          <circle cx={2 + open} cy={0} r={5.5} fill="#FFFFFF" />
+        </g>
+      );
+    }
+    default:
+      return <g />;
+  }
+}

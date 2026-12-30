@@ -25,7 +25,10 @@ export const check = (ex: Exercise, work: Work): StepResult[] => runScript(circu
 export const settingOf = (ex: Exercise, work: Work, id: string): number => work.settings[id] ?? ex.comps.find((c) => c.id === id)?.set ?? 0;
 
 export const guideCtx = (ex: Exercise, work: Work, pumpOn: boolean, passed: boolean): GuideCtx => ({
-  joined: joiner([...ex.fixed, ...work.hoses]),
+  joined: joiner(
+    [...ex.fixed, ...work.hoses],
+    ex.comps.filter((c) => c.kind === 'power' || c.kind === 'tank').map((c) => `${c.id}.T`)
+  ),
   setting: (id) => settingOf(ex, work, id),
   pumpOn,
   passed,

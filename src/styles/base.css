@@ -1,0 +1,186 @@
+:root {
+  --ink: #14191d;
+  --paper: #f4f3ee;
+  --card: #ffffff;
+  --line: #d8dbd4;
+  --muted: #55626a;
+  --accent: #e2694a;
+  --accent-deep: #a83f22;
+  --ok: #0c7550;
+  --no: #b3301a;
+  --blue: #2e6fd9;
+  --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-family: 'Barlow', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-text-size-adjust: 100%;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+}
+body {
+  min-height: 100dvh;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+.rig-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ----- 實習台 ----- */
+.bn {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  touch-action: pan-x pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.bn text {
+  font-family: inherit;
+}
+.bn-sym-text {
+  font-weight: 700;
+  font-size: 13px;
+  fill: #1f2a33;
+  stroke: none;
+}
+.bn-hose-case {
+  fill: none;
+  stroke: #0b1318;
+  stroke-width: 9.5;
+  stroke-linecap: round;
+}
+.bn-hose-oil {
+  fill: none;
+  stroke-width: 5.5;
+  stroke-linecap: round;
+}
+.bn-hose-flow {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.9);
+  stroke-width: 2.4;
+  stroke-dasharray: 2 12;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.bn-hose-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 22;
+  pointer-events: stroke;
+  cursor: pointer;
+  outline: none;
+}
+.bn-hose.locked .bn-hose-case {
+  stroke: #46565f;
+}
+.bn-hose.picked .bn-hose-case,
+.bn-hose-hit:focus-visible ~ .bn-hose-case {
+  stroke: #ffffff;
+  stroke-width: 12;
+}
+.bn-hose:has(.bn-hose-hit:focus-visible) .bn-hose-case {
+  stroke: #ffffff;
+  stroke-width: 12;
+}
+.bn-rubber {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 3;
+  stroke-dasharray: 7 6;
+  pointer-events: none;
+}
+.bn-port {
+  cursor: pointer;
+  outline: none;
+}
+.bn-port.sel .bn-port-dot {
+  fill: #ffd34d;
+  stroke-width: 4.5;
+}
+.bn-port:focus-visible .bn-port-dot {
+  stroke: #ffffff;
+  stroke-width: 5;
+}
+.bn-port:hover .bn-port-dot {
+  fill: #ffe9a6;
+}
+.bn-port-ring {
+  fill: none;
+  stroke: #ffd34d;
+  stroke-width: 3;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bn-pulse 1.3s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes bn-pulse {
+  0%,
+  100% {
+    transform: scale(0.8);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.35;
+  }
+}
+.bn-port-name {
+  font-weight: 700;
+  font-size: 10.5px;
+  fill: #1f2a33;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.bn-name {
+  font-weight: 600;
+  font-size: 13px;
+  fill: #e9eff1;
+}
+.bn-value {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 12px;
+  fill: #ffd98a;
+}
+.bn-cut {
+  cursor: pointer;
+}
+.bn-cut rect {
+  fill: #c9341b;
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+.bn-cut text {
+  fill: #ffffff;
+  font-weight: 700;
+  font-size: 13px;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bn-port-ring {
+    animation: none;
+  }
+}

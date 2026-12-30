@@ -1,0 +1,266 @@
+.home {
+  font-size: 16px;
+  line-height: 1.65;
+}
+.home h1,
+.home h2,
+.home h3,
+.home p,
+.home ul {
+  margin: 0;
+}
+.hm-hero {
+  background: #3a3663;
+  color: #ffffff;
+}
+.hm-top,
+.hm-lead,
+.hm-main,
+.hm-foot {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding-left: 32px;
+  padding-right: 32px;
+}
+.hm-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+.hm-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 700;
+  font-size: 19px;
+  text-decoration: none;
+}
+.hm-lang {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  border-radius: 22px;
+  background: transparent;
+  color: #ffffff;
+  font-weight: 600;
+}
+.hm-lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 24px;
+  align-items: center;
+  padding-top: 8px;
+  padding-bottom: 20px;
+}
+.hm-kicker {
+  font-weight: 600;
+  color: #ffd98a;
+}
+.hm-words h1 {
+  margin-top: 8px;
+  font-size: clamp(32px, 4.6vw, 56px);
+  line-height: 1.14;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.hm-sub {
+  margin-top: 18px;
+  max-width: 34em;
+  font-size: 17px;
+  color: #e6e5f2;
+}
+.hm-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 26px;
+}
+.hm-cta .primary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 28px;
+  border-radius: 26px;
+  background: #ffd34d;
+  color: #14191d;
+  font-weight: 700;
+  font-size: 17px;
+  text-decoration: none;
+}
+.hm-cta span {
+  color: #d9d7ec;
+}
+.hm-stage {
+  height: clamp(260px, 36vw, 440px);
+}
+.hm-main {
+  padding-top: 40px;
+  padding-bottom: 56px;
+}
+.hm-how {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  padding-bottom: 40px;
+  border-bottom: 1px solid var(--line);
+}
+.hm-how h2 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 20px;
+}
+.hm-how p {
+  margin-top: 12px;
+  color: #2c363d;
+}
+.hm-unit {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 20px 40px;
+  padding: 36px 0;
+  border-bottom: 1px solid var(--line);
+}
+.hm-unit-head h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 26px;
+  line-height: 1.25;
+}
+.hm-unit-head h2 span {
+  font-family: var(--mono);
+  font-size: 30px;
+  color: var(--accent-deep);
+}
+.hm-unit-head p {
+  margin-top: 10px;
+  color: var(--muted);
+}
+.hm-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 14px;
+  padding: 0;
+  list-style: none;
+}
+.hm-cards a {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding: 18px 20px 20px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  text-decoration: none;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.hm-cards a:hover {
+  border-color: var(--ink);
+  transform: translateY(-2px);
+}
+.hm-cards a.done {
+  border-color: #9fd2bd;
+  background: #f3faf6;
+}
+.hm-card-id {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--accent-deep);
+}
+.hm-card-id em {
+  font-family: inherit;
+  font-style: normal;
+  font-size: 12.5px;
+  color: var(--ok);
+}
+.hm-cards strong {
+  font-size: 19px;
+  line-height: 1.35;
+}
+.hm-card-text {
+  color: var(--muted);
+  font-size: 15px;
+}
+.hm-plan {
+  padding-top: 36px;
+}
+.hm-plan h2 {
+  font-size: 22px;
+}
+.hm-plan > p {
+  margin-top: 6px;
+  color: var(--muted);
+}
+.hm-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 20px 28px;
+  margin-top: 20px;
+}
+.hm-plan-grid h3 {
+  font-size: 16px;
+}
+.hm-plan-grid ul {
+  margin-top: 6px;
+  padding-left: 1.2em;
+  color: var(--muted);
+  font-size: 15px;
+}
+.hm-foot {
+  padding-top: 20px;
+  padding-bottom: 32px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14.5px;
+}
+.hm-foot p + p {
+  margin-top: 4px;
+}
+@media (max-width: 899px) {
+  .hm-top,
+  .hm-lead,
+  .hm-main,
+  .hm-foot {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .hm-lead {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hm-stage {
+    height: 250px;
+    order: -1;
+  }
+  .hm-how {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .hm-unit {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 28px 0;
+  }
+  .hm-sub {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hm-cards a {
+    transition: none;
+  }
+}

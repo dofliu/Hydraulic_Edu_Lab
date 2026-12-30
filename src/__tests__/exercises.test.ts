@@ -90,8 +90,8 @@ const WRONG: [string, string, () => Work, string][] = [
   ['C-02', '開度太大', () => ({ hoses: sol('C-02').hoses, settings: { FC: 40 } }), '關小一點'],
   ['D-01', '沒裝液控單向閥', () => ({ hoses: [H('V1.A', 'CY.A'), H('V1.B', 'CY.B')], settings: {} }), '掉回底部'],
   ['D-01', '單向閥裝反', () => ({ hoses: swap(sol('D-01').hoses, 'PC.A', 'PC.B'), settings: {} }), '升不上去'],
-  ['D-01', '先導口沒接', () => ({ hoses: without(sol('D-01').hoses, 'PC.X', 'V1.B'), settings: {} }), '放不下來'],
-  ['D-01', '先導口接到 A 管', () => ({ hoses: [...without(sol('D-01').hoses, 'PC.X', 'V1.B'), H('PC.X', 'V1.A')], settings: {} }), '放不下來'],
+  ['D-01', '先導口沒接', () => ({ hoses: without(sol('D-01').hoses, 'PC.X', 'CY.B'), settings: {} }), '放不下來'],
+  ['D-01', '先導口接到 A 管', () => ({ hoses: [...without(sol('D-01').hoses, 'PC.X', 'CY.B'), H('PC.X', 'V1.A')], settings: {} }), '放不下來'],
 ];
 
 describe('典型錯誤', () => {

@@ -74,6 +74,9 @@ export const faultText = (_f: Fault) =>
 export const PU = (x: number, y: number): Comp => ({ id: 'PU', kind: 'power', x, y, name: tr('動力單元'), flow: 4 });
 export const RV = (x: number, y: number, set: number): Comp => ({ id: 'RV', kind: 'relief', x, y, name: tr('溢流閥'), set, range: [10, 150] });
 export const G1 = (x: number, y: number): Comp => ({ id: 'G1', kind: 'gauge', x, y, name: tr('壓力錶') });
+export const TK = (x: number, y: number): Comp => ({ id: 'TK', kind: 'tank', x, y, name: tr('油箱') });
+/** 溢流閥回到自己的油箱符號、壓力錶接在溢流閥進口：管路最短的畫法 */
+export const SUPPLY_T: Hose[] = [h('PU.P', 'RV.P'), h('RV.T', 'TK.T'), h('G1.P', 'RV.P')];
 export const SUPPLY: Hose[] = [h('PU.P', 'RV.P'), h('RV.T', 'PU.T'), h('G1.P', 'PU.P')];
 /** 方向閥的進油與回油 */
 export const FEED: Hose[] = [h('PU.P', 'V1.P'), h('V1.T', 'PU.T')];

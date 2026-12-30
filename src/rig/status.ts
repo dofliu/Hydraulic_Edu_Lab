@@ -1,0 +1,48 @@
+/** 機台現在在做什麼、哪裡不對：一句話說給學生聽。 */
+import { tr } from '../i18n';
+import { faultText, type Exercise } from '../exercises/types';
+import type { Sim } from '../sim/sim';
+
+export type Tone = 'on' | 'off' | 'warn';
+export type Verdict = [Tone, string];
+
+const n0 = (v: number) => (Math.abs(v) < 0.5 ? '0' : v.toFixed(0));
+
+/** 缸往外伸、往內縮，在這座機台上叫什麼 */
+const WORDS: Record<string, [string, string]> = {
+  lift: [tr('上升中'), tr('下降中')],
+  slide: [tr('伸出中'), tr('縮回中')],
+  ram: [tr('下降中'), tr('上升中')],
+};
+
+export function statusOf(ex: Exercise, sim: Sim): Verdict {
+  if (sim.fault) return ['warn', faultText(sim.fault)];
+  const pP = sim.bar('PU.P');
+  const spill = sim.lpm('RV');
+  const cy = ex.rig.cyl;
+  if (!cy) {
+    if (!sim.pumpOn) return ['off', pP > 2 ? tr('泵停了，管裡還留著 {0} bar 的壓力。實機拆管前一定要先洩壓。', n0(pP)) : tr('泵停著。接好油管後按「啟動」。')];
+    if (spill > 0.1) return ['on', tr('溢流閥打開，{0} L/min 回油箱，系統壓力 {1} bar', spill.toFixed(1), n0(pP))];
+    return ['on', tr('泵在送油，壓力 {0} bar', n0(pP))];
+  }
+  const x = sim.mm(cy);
+  const v = sim.mmps(cy);
+  const full = sim.strokeMm(cy);
+  const [out, back] = WORDS[ex.rig.kind] ?? WORDS.slide;
+  if (sim.cavitated(`${cy}.A`) || sim.cavitated(`${cy}.B`)) return ['warn', tr('負載拖著缸跑（{0} mm/s），油跟不上，缸裡被抽成真空', n0(Math.abs(v)))];
+  if (Math.abs(v) > 2) {
+    const text = tr('{0}，{1} mm/s，A 側 {2} bar', v > 0 ? out : back, n0(Math.abs(v)), n0(sim.bar(`${cy}.A`)));
+    return ['on', sim.pumpOn ? text : tr('{0}（泵停著，是負載在推）', text)];
+  }
+  if (!sim.pumpOn) return ['off', tr('泵停著。接好油管後按「啟動」。')];
+  const heat = sim.heatKw();
+  const working = Object.keys(ex.levers).some((id) => sim.cmd(id) !== 0);
+  const atEnd = x <= 0.5 || x >= full - 0.5;
+  if (atEnd && spill > 0.5) return ['on', tr('到底了。油沒地方去，壓力升到溢流閥的設定 {0} bar，{1} kW 變成熱', n0(pP), heat.toFixed(2))];
+  if (working && !atEnd) {
+    if (spill > 0.5) return ['warn', tr('閥切過去了，缸卻不動：壓力已經頂到溢流閥的設定 {0} bar。不是負載太重，就是另一側的油回不去', n0(pP))];
+    return ['warn', tr('閥切過去了，缸卻不動：油沒有送到缸。檢查泵 → 方向閥 → 缸這一路的油管')];
+  }
+  if (spill > 0.5) return ['on', tr('停在 {0} mm。泵的油全部從溢流閥回油箱，{1} kW 變成熱', n0(x), heat.toFixed(2))];
+  return ['on', tr('停在 {0} mm，泵出口 {1} bar', n0(x), n0(pP))];
+}
