@@ -262,7 +262,7 @@ describe('數值穩定', () => {
       }
       sim.setCmd('V', cmd);
       // 壓力要一點時間才站穩（節流口小，油室像一顆小彈簧）
-      measure(sim, 1.2);
+      measure(sim, cmd < 0 ? 0.5 : 1.2);
       const m = measure(sim, 0.3);
       for (const port of ['PU.P', 'CY.A', 'CY.B'])
         if (sim.has(port)) expect(m.p(port).max - m.p(port).min, `${port} ${hoses.length}`).toBeLessThan(0.3);
