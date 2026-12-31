@@ -13,7 +13,6 @@ export const UNITS: { id: UnitId; title: string; text: string }[] = [
 
 /** 之後要做的單元，先列在首頁讓老師與學生知道課程的全貌 */
 export const PLANNED: { title: string; items: string[] }[] = [
-  { title: tr('速度控制（續）'), items: [tr('差動迴路：快速前進')] },
   { title: tr('壓力控制'), items: [tr('配衡閥：穩穩放下重物'), tr('順序閥：先夾緊再加工'), tr('減壓閥：一個泵兩種壓力'), tr('蓄壓器：保壓與緊急動力')] },
   { title: tr('電氣油壓'), items: [tr('電磁閥與極限開關'), tr('單一循環與連續往復'), tr('兩支缸的順序動作'), tr('用 PLC 控制油壓')] },
   { title: tr('故障診斷'), items: [tr('壓力上不去'), tr('缸不動或太慢'), tr('負載下滑'), tr('油溫過高')] },
@@ -852,6 +851,141 @@ const C04: Exercise = {
   ],
 };
 
+const C05: Exercise = {
+  id: 'C-05',
+  unit: 'C',
+  title: tr('差動迴路：快速前進'),
+  brief: tr('把油壓缸桿側的回油導回進油端，流量相加讓伸出速度加倍，但推力跟著變小。'),
+  story: tr(
+    '工具機滑台在尚未碰到工件前，需要以極快的速度走完空行程（快速前進），以縮短加工週期。如果選用大排量泵，不但耗能而且體積龐大。差動迴路巧妙地利用雙動單桿缸無桿腔與有桿腔的面積差：將有桿腔（桿側 B 口）的回油直接導回無桿腔（頭側 A 口）的進油管，泵流量與排出流量匯合，使活塞以超過普通進給兩倍的超高速快速前進。但由於兩端同時承受系統壓力，有效受力面積縮減為活塞桿截面積，遇到重載阻力便會停滯。'
+  ),
+  goals: [
+    tr('差動快速伸出速度達到 190～230 mm/s（比一般伸出快兩倍以上）'),
+    tr('了解推力受限：遇到 2500 N 重載時差動推力不足而停滯，溢流閥打開'),
+    tr('放開手把快速縮回，縮回速度達到 120～150 mm/s'),
+  ],
+  notes: [
+    tr('普通伸出速度 v = Q / A（約 83 mm/s），縮回速度 v = Q / a（約 136 mm/s）。'),
+    tr('差動連接時，桿側排出的油 Q_rod = v·a 重新注入頭側：Q_total = Q_p + Q_rod = v·A，推導得出 v_diff = Q_p / (A - a) = Q_p / A_rod（約 212 mm/s），速度暴增 2.5 倍！'),
+    tr('推力代價：頭側推力 F_A = p·A，桿側阻力 F_B = p·a，淨推力僅為 F_net = p·(A - a) = p·A_rod。溢流閥設在 70 bar 時，最大差動推力僅約 2200 N，因此無法推動 2500 N 重載。'),
+    tr('差動迴路是典型的「以力量換取速度」應用，適合用於空行程快速接近工件，接觸工件後再切換為一般高推力迴路。'),
+  ],
+  size: [760, 620],
+  comps: [
+    ...base(70),
+    { id: 'V1', kind: 'dcv32', x: 430, y: 390, name: tr('3/2 方向閥') },
+    cyl(440, 130),
+  ],
+  fixed: [...SUPPLY_T, ...FEED],
+  loads: { CY: { force: 200, friction: 50, contactAt: 0.1, contactK: 60000 } },
+  rig: { kind: 'slide', cyl: 'CY' },
+  levers: { V1: { plus: tr('扳住（差動快速前進）') } },
+  knobs: ['RV'],
+  steps: () => {
+    let fastSpeed = 0;
+    return [
+      {
+        name: tr('扳住手把「差動快速前進」，量空載快速前進速度'),
+        act: { pump: true, cmd: { V1: 1 } },
+        run: 0.45,
+        expect: (m) => {
+          const c = m.cyl('CY');
+          fastSpeed = c.speed;
+          if (c.to < 5) {
+            return [
+              need(
+                false,
+                '',
+                tr('滑台沒有前進：檢查方向閥 A 是否接缸 A，缸 B 是否接到泵壓力線（PU.P）')
+              ),
+            ];
+          }
+          if (fastSpeed < 120) {
+            return [
+              need(
+                false,
+                '',
+                tr('伸出速度只有 {0} mm/s，這是一般伸出速度：請確認缸 B 口有確實接回泵壓力線形成差動', f0(fastSpeed))
+              ),
+            ];
+          }
+          return [
+            need(
+              fastSpeed >= 190 && fastSpeed <= 230,
+              tr('差動快速伸出速度高達 {0} mm/s（一般速度的 2.5 倍！），符合目標 190～230 mm/s', f0(fastSpeed)),
+              tr('差動速度為 {0} mm/s，未在 190～230 mm/s 範圍：請檢查管路與溢流閥設定', f0(fastSpeed))
+            ),
+          ];
+        },
+      },
+      {
+        name: tr('繼續推進接觸重載，觀察差動推力不足而停滯'),
+        run: 0.8,
+        expect: (m) => {
+          const c = m.cyl('CY');
+          const p = m.p('PU.P').end;
+          return [
+            need(
+              c.to > 120 && c.to < 150,
+              tr('滑台接觸重載後停在 {0} mm 停滯：驗證差動推力 F = p·A_rod 受限！', f0(c.to)),
+              c.to >= 150
+                ? tr('滑台衝過了重載位置（目前在 {0} mm）：請確認負載設定', f0(c.to))
+                : tr('滑台未到達重載位置：目前在 {0} mm，請確認管路接法', f0(c.to))
+            ),
+            need(
+              p >= 68,
+              tr('系統壓力升至 {0} bar（溢流閥全開釋放）：差動淨推力不足以推動重載', f0(p)),
+              tr('系統壓力為 {0} bar：溢流閥應保持在 70 bar 附近', f0(p))
+            ),
+          ];
+        },
+      },
+      {
+        name: tr('放開手把，量快速縮回速度'),
+        act: { cmd: { V1: 0 } },
+        run: 1.2,
+        expect: (m) => {
+          const c = m.cyl('CY');
+          const backSpeed = -c.speed;
+          return [
+            need(
+              c.to < 2,
+              tr('手把放開後滑台順利縮回原點（0 mm）'),
+              tr('滑台未順利縮回原點：目前在 {0} mm，請確認方向閥 T 口已接回油箱', f0(c.to))
+            ),
+            need(
+              backSpeed >= 120 && backSpeed <= 150,
+              tr('縮回速度為 {0} mm/s，符合目標 120～150 mm/s', f0(backSpeed)),
+              tr('縮回速度為 {0} mm/s：請確認管路通暢', f0(backSpeed))
+            ),
+          ];
+        },
+      },
+    ];
+  },
+  solution: { hoses: [h('V1.A', 'CY.A'), h('PU.P', 'CY.B')], settings: { RV: 70 } },
+  guide: [
+    {
+      text: tr('方向閥的 A 接到缸的 A 口（頭側無桿腔）'),
+      why: tr('扳住方向閥時，泵的壓力油經由 A 口注入缸的頭側。'),
+      focus: ['V1.A', 'CY.A'],
+      done: (c) => c.joined('V1.A', 'CY.A'),
+    },
+    {
+      text: tr('泵的出口 P 接到缸的 B 口（桿側有桿腔）'),
+      why: tr('這是差動迴路最關鍵的一條管！將桿側直接連至泵壓力線，前進時桿側回油匯入進油端，縮回時則提供回程動力。'),
+      focus: ['PU.P', 'CY.B'],
+      done: (c) => c.joined('PU.P', 'CY.B') || c.joined('V1.P', 'CY.B'),
+    },
+    {
+      text: tr('啟動泵，扳住手把觀察超高速前進與重載停滯，放開手把縮回'),
+      why: tr('差動前進速度達到 210 mm/s（一般伸出僅 83 mm/s），但在 100 mm 遇到重載阻力時推力不足停滯。'),
+      done: (c) => c.pumpOn || c.passed,
+    },
+    checkStep,
+  ],
+};
+
 const D01: Exercise = {
   id: 'D-01',
   unit: 'D',
@@ -943,5 +1077,5 @@ const D01: Exercise = {
   ],
 };
 
-export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, D01];
+export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01];
 export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id);

@@ -5,10 +5,13 @@ import { preview } from 'vite';
 
 const PORT = 4178;
 const base = `http://localhost:${PORT}/`;
-const IDS = ['A-01', 'A-02', 'B-01', 'B-02', 'B-03', 'C-01', 'C-02', 'C-03', 'C-04', 'D-01'];
+const IDS = ['A-01', 'A-02', 'B-01', 'B-02', 'B-03', 'C-01', 'C-02', 'C-03', 'C-04', 'C-05', 'D-01'];
 
 const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'silent' });
-const browser = await chromium.launch(process.env.CHROME_EXECUTABLE ? { executablePath: process.env.CHROME_EXECUTABLE } : {});
+const browser = await chromium.launch({
+  ...(process.env.CHROME_EXECUTABLE ? { executablePath: process.env.CHROME_EXECUTABLE } : {}),
+  args: ['--no-sandbox', '--disable-setuid-sandbox'],
+});
 const fails = [];
 let checks = 0;
 const ok = (cond, what) => {

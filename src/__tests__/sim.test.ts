@@ -227,6 +227,36 @@ describe('速度控制', () => {
     const mBack = measure(simLight, 1);
     expect(-mBack.cyl('CY').speed).toBeGreaterThan(90);
   });
+  it('差動迴路：伸出速度大幅提升至流量除以活塞桿面積，遇到過大負載推力受限停滯', () => {
+    const v32: Comp = { ...at, id: 'V', kind: 'dcv32' };
+    const diffHoses = [...base, ...hose('PU.P-V.P', 'V.T-PU.T', 'V.A-CY.A', 'PU.P-CY.B')];
+
+    // 1. 輕載 200 N 快速前進
+    const sim = build([PU, RV, G1, v32, CY], diffHoses, { CY: { force: 200 } }, { RV: 70 });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    const mFast = measure(sim, 0.5);
+    const vFast = mFast.cyl('CY').speed;
+    // 預期速度 Q_p / A_rod = (4/60 * 1e6) / (pi/4 * 400) ≈ 212.2 mm/s (相較一般 82.9 mm/s 快 2.5 倍)
+    expect(vFast).toBeGreaterThan(190);
+    expect(vFast).toBeLessThan(230);
+
+    // 2. 遇到 2500 N 重載（超過差動最大推力 70 bar * 3.14 cm² ≈ 2200 N）
+    const simHeavy = build([PU, RV, G1, v32, CY], diffHoses, { CY: { force: 2500 } }, { RV: 70 });
+    simHeavy.setPump(true);
+    simHeavy.setCmd('V', 1);
+    const mStall = measure(simHeavy, 0.5);
+    expect(mStall.cyl('CY').speed).toBeLessThan(5);
+    expect(mStall.p('G1.P').end).toBeGreaterThan(68); // 溢流閥開啟
+
+    // 3. 放開手把縮回：A 接 T，B 接 P，以 Q_p / a 速度快速縮回
+    sim.setCmd('V', 0);
+    const mRet = measure(sim, 0.5);
+    const vRet = -mRet.cyl('CY').speed;
+    // 預期縮回速度 Q_p / a = (4/60 * 1e6) / (pi/4 * (1024 - 400)) ≈ 136.0 mm/s
+    expect(vRet).toBeGreaterThan(120);
+    expect(vRet).toBeLessThan(150);
+  });
 });
 
 describe('液控單向閥', () => {

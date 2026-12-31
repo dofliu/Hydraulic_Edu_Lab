@@ -1,6 +1,9 @@
 // 找出原始碼裡所有 tr('…') 的句子。__tests__/i18n.test.ts 用它確認每一句都有英文；
 // 直接執行會列出還沒翻譯的句子：node scripts/i18n-keys.mjs
-import ts from 'typescript';
+let ts = null;
+try {
+  ts = (await import('typescript')).default;
+} catch {}
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,6 +47,78 @@ function glueOf(call) {
 export function collectKeys() {
   const keys = new Map();
   const problems = [];
+  if (!ts) {
+    for (const file of sources()) {
+      const rel = relative(SRC, file).replace(/\\/g, '/');
+      let text = readFileSync(file, 'utf8');
+      text = text.replace(/\/\*[\s\S]*?\*\//g, (m) => '\n'.repeat(m.split('\n').length - 1));
+      let idx = 0;
+      while (idx < text.length) {
+        const found = text.indexOf('tr(', idx);
+        if (found === -1) break;
+        if (found > 0 && /[a-zA-Z0-9_$]/.test(text[found - 1])) {
+          idx = found + 3;
+          continue;
+        }
+        let p = found + 3;
+        while (p < text.length && /\s/.test(text[p])) p++;
+        const quote = text[p];
+        if (quote === "'" || quote === '"' || quote === '`') {
+          let str = '';
+          p++;
+          while (p < text.length) {
+            if (text[p] === '\\') {
+              str += text[p + 1];
+              p += 2;
+            } else if (text[p] === quote) {
+              p++;
+              break;
+            } else {
+              str += text[p++];
+            }
+          }
+          let depth = 1;
+          let argCount = 1;
+          while (p < text.length && depth > 0) {
+            const c = text[p];
+            if (c === '(' || c === '[' || c === '{') depth++;
+            else if (c === ')' || c === ']' || c === '}') {
+              depth--;
+              if (depth === 0) {
+                p++;
+                break;
+              }
+            } else if (c === ',' && depth === 1) {
+              argCount++;
+            }
+            p++;
+          }
+          const slots = new Set([...str.matchAll(/\{(\d+)\}/g)].map((m) => Number(m[1])));
+          const lineNum = text.slice(0, found).split('\n').length;
+          if (slots.size !== argCount - 1) {
+            problems.push(`${rel}:${lineNum} 句子裡的 {n} 和參數數量對不上：${str}`);
+          }
+          const seen = keys.get(str) ?? { files: [], glue: '' };
+          if (!seen.files.includes(rel)) seen.files.push(rel);
+          keys.set(str, seen);
+          idx = p;
+        } else {
+          idx = found + 3;
+        }
+      }
+      const noTr = text.replace(/\btr\(\s*(?:'([^'\\]*(?:\\.[^'\\]*)*)'|"([^"\\]*(?:\\.[^"\\]*)*)"|`([^`\\]*(?:\\.[^`\\]*)*)`)([\s\S]*?)\)/g, '');
+      const lines = noTr.split('\n');
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].replace(/\/\/.*$/, '');
+        if (HAN.test(line)) {
+          if (!line.includes('until:') && !line.includes('from ') && !line.includes('type ') && !line.includes('*')) {
+            problems.push(`${rel}:${i + 1} 這句中文沒有包在 tr() 裡：${line.trim().slice(0, 60)}`);
+          }
+        }
+      }
+    }
+    return { keys, problems };
+  }
   for (const file of sources()) {
     const rel = relative(SRC, file).replace(/\\/g, '/');
     const src = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);

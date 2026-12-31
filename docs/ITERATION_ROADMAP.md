@@ -17,7 +17,7 @@
   - 觀念：壓力補償器維持節流口前後壓差恆定，無論空載或撞到工件重載，進給速度維持穩定。
   - 引擎／畫面：新增壓力補償調速閥元件（`pcflow`）與 ISO 符號（節流口＋減壓補償箭頭）。
   - Shorts 影片：`shorts/C-04-flow-regulator.mp4`
-- [ ] **C-05 差動迴路：快速前進（Differential / Regenerative Circuit）**
+- [x] **C-05 差動迴路：快速前進（Differential / Regenerative Circuit）**
   - 觀念：把桿側回油導回無桿側進油口，流量相加（僅靠桿面積推進），伸出速度加倍但推力變小。
   - 引擎／畫面：沿用既有元件（3/2 閥或 4/3 閥搭配三通接法）與 `slide` 機台。
   - Shorts 影片：`shorts/C-05-differential-circuit.mp4`
@@ -107,3 +107,4 @@
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-31 21:47 | febbe34 | C-03 旁通節流（含 5 種典型錯誤與雙語）＋建立 30s YouTube Shorts 自動動畫產線 | `shorts/C-03-bypass-throttle.mp4`（英文版，1080×1920, 30s, 2.7 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | vitest 91/91、build、smoke 173/173、ffprobe + 6 影格目視確認 | C-04 調速閥（壓力補償流量閥） |
 | 2027-01-01 00:35 | 30a862b | C-04 調速閥：負載變了速度不變（新增 pcflow 元件／ISO 符號／5 種典型錯誤與雙語） | `shorts/C-04-flow-regulator.mp4`（英文版，1080×1920, 30s, 3.2 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 101/101、i18n 422 句全通過、ffprobe + 6 影格與響應式目視確認 | C-05 差動迴路（快速前進） |
+| 2027-01-01 04:47 | b0db1f5 | C-05 差動迴路：快速前進（3/2 閥／差動接線／負載失速對比／5 種典型錯誤與雙語） | `shorts/C-05-differential-circuit.mp4`（英文版，1080×1920, 30s, 2.7 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 111/111、i18n 453 句全通過、ffprobe + 6 影格確認（211 mm/s 快速前進、2500 N 失速） | E-01 配衡閥（穩穩放下重物） |

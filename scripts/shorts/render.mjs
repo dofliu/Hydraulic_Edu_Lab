@@ -104,9 +104,10 @@ const mdPath = join(OUT_DIR, `${spec.slug}.md`);
 console.log(`[Shorts] Synthesizing 30s stereo soundtrack & transition chimes...`);
 generateAudioWav(wavPath);
 
-const browser = await chromium.launch(
-  process.env.CHROME_EXECUTABLE ? { executablePath: process.env.CHROME_EXECUTABLE } : {}
-);
+const browser = await chromium.launch({
+  ...(process.env.CHROME_EXECUTABLE ? { executablePath: process.env.CHROME_EXECUTABLE } : {}),
+  args: ['--no-sandbox', '--disable-setuid-sandbox'],
+});
 const page = await browser.newPage({
   viewport: { width: 1080, height: 1920 },
   deviceScaleFactor: 1,
