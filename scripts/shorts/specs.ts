@@ -1,22 +1,26 @@
 /**
- * 各題 YouTube Shorts（30 秒直式 1080×1920）的分鏡腳本與物理模擬劇本。
- * 每新增一個互動案例，在這裡補上對應的 ShortSpec 即可一鍵產出 30 秒動畫影片與上傳文案。
+ * English YouTube Shorts (30s vertical 1080×1920) storyboard & simulation cues.
+ * Policy:
+ *  - All Shorts video content and upload metadata MUST be in English.
+ *  - End screen credits: Prof. Jui-Hung Liu's Lab, Department of Intelligent Automation Engineering,
+ *    National Chin-Yi University of Technology (NCUT).
+ *  - Never display or publish any GitHub URL (github.com / github.io).
  */
 
 export interface SimCue {
-  /** 從模擬起算的秒數（0..16） */
+  /** Simulation time in seconds (0..16) */
   at: number;
   pump?: boolean;
   cmd?: Record<string, number>;
   set?: Record<string, number>;
-  /** 畫面上顯示的階段標籤 */
+  /** Phase status badge shown on screen */
   badge?: string;
 }
 
 export interface CompareRow {
   label: string;
   valueText: string;
-  /** 0..100 的長條長度百分比 */
+  /** Bar fill width 0..100 */
   pct: number;
   tone: 'bad' | 'good' | 'warn';
 }
@@ -24,74 +28,81 @@ export interface CompareRow {
 export interface ShortSpec {
   id: string;
   slug: string;
-  /** 頂部標籤與影片標題 */
   unitLabel: string;
   title: string;
-  /** 0.0–4.5s 開場鉤子 */
+  /** 0.0–4.5s Hook */
   hookTitle: string;
   hookSub: string;
-  /** 4.5–11.5s 迴路接法重點 */
+  /** 4.5–11.5s Circuit Wiring */
   wiringBadge: string;
   wiringCaption: string;
   highlightPorts: string[];
-  /** 11.5–20.5s 即時物理模擬字幕與操作劇本 */
+  /** 11.5–20.5s Live Simulation */
   simIntroCaption: string;
   simMidCaption: string;
-  simMidAt: number; // 在影片的哪一秒切換第二句模擬字幕（例如 16.0s）
+  simMidAt: number;
   cues: SimCue[];
-  /** 20.5–26.5s 核心原理與數據對比 */
+  /** 20.5–26.5s Comparison & Takeaway */
   compareTitle: string;
   compareRows: CompareRow[];
   takeaway: string;
   compareCaption?: string;
-  /** 26.5–30.0s 結尾 CTA 與下集預告 */
+  /** 26.5–30.0s Outro & Next Episode Teaser */
   nextTeaser: string;
-  /** YouTube Shorts 上傳文案 */
+  /** YouTube Shorts Upload Metadata (English, no GitHub URL) */
   ytTitle: string;
   ytDescription: string;
   ytTags: string[];
 }
 
+export const LAB_CREDIT = {
+  lab: "Prof. Jui-Hung Liu's Lab",
+  dept: 'Department of Intelligent Automation Engineering',
+  univ: 'National Chin-Yi University of Technology (NCUT)',
+};
+
 export const SHORT_SPECS: Record<string, ShortSpec> = {
   'C-03': {
     id: 'C-03',
     slug: 'C-03-bypass-throttle',
-    unitLabel: '單元 C · 速度控制',
-    title: '旁通節流：不靠溢流閥降速',
-    hookTitle: '節流降速，\n一定要讓泵白白發熱嗎？',
-    hookSub: '30 秒看懂「旁通節流」如何省電又降溫！',
-    wiringBadge: '關鍵接法：節流閥並聯回油箱',
-    wiringCaption: '方向閥直通油壓缸，另從泵出口 P 拉旁路經節流閥回油箱',
+    unitLabel: 'Unit C · Speed Control',
+    title: 'Bleed-Off Flow Control',
+    hookTitle: 'Slow a Cylinder\nWithout Overheating?',
+    hookSub: 'See how a bleed-off circuit saves pump power in 30 seconds!',
+    wiringBadge: 'Parallel Throttle Branch to Tank',
+    wiringCaption: 'Connect the directional valve straight to the cylinder, and branch a throttle valve off line P to tank.',
     highlightPorts: ['PU.P', 'TH.A', 'TH.B', 'TK2.T'],
-    simIntroCaption: '輕載進給：多餘油在 17 bar 旁通洩走，溢流閥完全沒開！',
-    simMidCaption: '撞到工件負載加重 → 壓力升到 32 bar，速度掉到 10 mm/s！',
+    simIntroCaption: 'Light load: excess oil bleeds off at 17 bar — the 60 bar relief valve stays shut!',
+    simMidCaption: 'Workpiece load hits → pressure rises to 32 bar and speed drops to 10 mm/s!',
     simMidAt: 16.2,
     cues: [
-      { at: 0.0, pump: true, cmd: { V1: 1 }, set: { TH: 46 }, badge: '輕載進給（0–110 mm）' },
-      { at: 3.6, badge: '碰到工件！負載加重（>110 mm）' },
-      { at: 7.4, cmd: { V1: -1 }, badge: '手把切回「縮回」快速退刀' },
+      { at: 0.0, pump: true, cmd: { V1: 1 }, set: { TH: 46 }, badge: 'Light Load Feed (0–110 mm)' },
+      { at: 3.6, badge: 'Workpiece Contact! Load Rising' },
+      { at: 7.4, cmd: { V1: -1 }, badge: 'Shift to Retract · Fast Return' },
     ],
-    compareTitle: '入口節流 vs 旁通節流（4 L/min 進給）',
+    compareTitle: 'Meter-In vs. Bleed-Off (4 L/min Feed)',
     compareRows: [
-      { label: '入口節流 泵出口壓力', valueText: '60 bar（頂開溢流閥）', pct: 92, tone: 'bad' },
-      { label: '旁通節流 泵出口壓力', valueText: '17 bar（溢流閥關閉）', pct: 28, tone: 'good' },
-      { label: '旁通節流 重載時速度', valueText: '31 → 10 mm/s（受負載影響）', pct: 54, tone: 'warn' },
+      { label: 'Meter-In Pump Pressure', valueText: '60 bar (Relief Open)', pct: 92, tone: 'bad' },
+      { label: 'Bleed-Off Pump Pressure', valueText: '17 bar (Relief Closed)', pct: 28, tone: 'good' },
+      { label: 'Bleed-Off Loaded Speed', valueText: '31 → 10 mm/s (Load-Sensitive)', pct: 54, tone: 'warn' },
     ],
-    takeaway: '省電、不靠溢流閥發熱；但負載一變重，速度會跟著掉！',
-    compareCaption: '想讓重載速度也紋絲不動？下一題就用「調速閥」解決！',
-    nextTeaser: '下集預告：C-04 調速閥 — 負載變了速度不變！',
-    ytTitle: '油壓節流降速一定要發熱嗎？30秒看懂「旁通節流迴路」 #油壓 #HydraulicEduLab #Shorts',
+    takeaway: 'Saves power and cuts heat — but cylinder speed drops whenever load rises!',
+    compareCaption: 'Need constant speed under heavy loads? Next up: the Flow Regulator!',
+    nextTeaser: 'Next: C-04 Pressure-Compensated Flow Regulator',
+    ytTitle: 'Slow Down a Hydraulic Cylinder Without Overheating! Bleed-Off Circuit in 30s #Hydraulics #Shorts',
     ytDescription: [
-      '用傳統入口節流降速時，泵壓一直頂在 60 bar，多餘的油全從溢流閥變成熱。',
-      '改用「旁通節流（Bleed-off）」把節流閥並聯在主油路與油箱之間：',
-      '✅ 多餘的油在負載壓力（約 20 bar）直接回油箱，溢流閥保持關閉、省電少發熱',
-      '⚠️ 但代價是速度受負載影響大：碰到工件壓力一升高，旁通洩掉的油變多，進給速度跟著下降！',
+      'In a standard meter-in circuit, pump pressure stays pinned at 60 bar and excess oil turns into heat across the relief valve.',
+      'With a Bleed-Off (Bypass) flow control circuit, the throttle valve is wired in parallel from the pressure line to tank:',
+      '- Excess oil returns at load pressure (~17 bar), keeping the relief valve closed and reducing energy waste.',
+      '- Trade-off: speed is load-sensitive! When the slide hits a heavier workpiece, pressure rises, more flow escapes through the bypass, and feed speed drops.',
       '',
-      '🔧 打開瀏覽器免費自己接油管實作（免安裝）：',
-      'https://dofliu.github.io/Hydraulic_Edu_Lab/#C-03',
+      'Produced by:',
+      "Prof. Jui-Hung Liu's Lab",
+      'Department of Intelligent Automation Engineering',
+      'National Chin-Yi University of Technology (NCUT)',
       '',
-      '#油壓 #液壓系統 #旁通節流 #機械工程 #工業自動化 #HydraulicEduLab #Shorts',
+      '#Hydraulics #FluidPower #BleedOffCircuit #MechanicalEngineering #Automation #ISO1219 #NCUT #Shorts',
     ].join('\n'),
-    ytTags: ['油壓', '液壓系統', '旁通節流', 'Bleed-off', 'ISO油壓符號', '機械教學', 'Hydraulic Edu Lab', 'Shorts'],
+    ytTags: ['Hydraulics', 'FluidPower', 'BleedOff', 'FlowControl', 'MechanicalEngineering', 'Automation', 'ISO1219', 'NCUT', 'Shorts'],
   },
 };

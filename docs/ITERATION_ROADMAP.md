@@ -84,14 +84,20 @@
 每一支影片由 `node scripts/shorts/render.mjs <ID>` 產出：
 1. **解析度與幀率**：`1080 × 1920`（9:16 直式），`30 fps`，精準 `30.0 秒`（900 幀）。
 2. **編碼格式**：MP4（H.264 `yuv420p` + AAC 44.1 kHz 立體聲，`-movflags +faststart`），可直接上傳 YouTube Shorts。
-3. **五段式節奏**：
-   - `0.0–4.5s` 開場鉤子（問題拋出＋機台動態預覽）
-   - `4.5–11.5s` 迴路接法（ISO 實習台高亮關鍵元件與油路）
-   - `11.5–20.5s` 即時物理模擬（上方 ISO 迴路壓力變色＋油流動畫，下方 2.5D 機台動作＋即時壓力／速度／發熱讀值）
-   - `20.5–26.5s` 核心對比與重點結論（關鍵數據比較圖）
-   - `26.5–30.0s` 互動號召（開啟 Hydraulic Edu Lab 自己接接看＋下集預告）
-4. **安全區域**：標題與字幕避開底部 240px 與右側 140px 的 YouTube Shorts 介面遮擋區。
-5. **配套文案**：同步產出 `shorts/<slug>.md`，內含 YouTube 標題、簡介、標籤與 30 秒口播稿。
+3. **語言規範**：**全程使用英文（English）**，包含標題、鉤子、ISO 實習台元件標籤、2.5D 機台數據標籤、字幕、對比圖表與上傳文案（`render.mjs` 會自動檢查不得殘留中文）。
+4. **結尾署名**：固定於結尾畫面與簡介署名：
+   - `Prof. Jui-Hung Liu's Lab`
+   - `Department of Intelligent Automation Engineering`
+   - `National Chin-Yi University of Technology (NCUT)`
+5. **隱私規範**：**禁止公開任何 GitHub 網址**（`github.com` / `github.io` 皆不可出現在影片畫面或 YouTube 簡介中，`render.mjs` 會自動攔截）。
+6. **五段式節奏**：
+   - `0.0–4.5s` Hook（Problem & live 2.5D rig preview）
+   - `4.5–11.5s` Circuit Wiring（ISO 1219 bench highlighting key components & ports）
+   - `11.5–20.5s` Live Physics Simulation（Pressure-colored ISO circuit + 2.5D machine rig + live pressure / speed / heat KPIs）
+   - `20.5–26.5s` Key Comparison & Takeaway（Animated comparison bars）
+   - `26.5–30.0s` Outro & Credits（NCUT Prof. Jui-Hung Liu's Lab attribution + next episode teaser，無 GitHub 網址）
+7. **安全區域**：標題與字幕避開底部 240px 與右側 140px 的 YouTube Shorts 介面遮擋區。
+8. **配套文案**：同步產出英文 `shorts/<slug>.md`，內含 YouTube 標題、簡介、標籤與 30 秒分鏡（不含 GitHub 網址）。
 
 ---
 
@@ -99,4 +105,4 @@
 
 | 時間 (Asia/Taipei) | Commit | 新增案例 | Shorts 影片 | 驗證摘要 | 下一步建議 |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-31 21:47 | initial-c03 | C-03 旁通節流（含 5 種典型錯誤與雙語）＋建立 30s YouTube Shorts 自動動畫產線 | `shorts/C-03-bypass-throttle.mp4`（1080×1920, 30s, 2.8 MB） | vitest 91/91、build、smoke 173/173、ffprobe + 影格目視確認 | C-04 調速閥（壓力補償流量閥） |
+| 2026-12-31 21:47 | febbe34 | C-03 旁通節流（含 5 種典型錯誤與雙語）＋建立 30s YouTube Shorts 自動動畫產線 | `shorts/C-03-bypass-throttle.mp4`（英文版，1080×1920, 30s, 2.7 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | vitest 91/91、build、smoke 173/173、ffprobe + 6 影格目視確認 | C-04 調速閥（壓力補償流量閥） |

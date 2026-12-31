@@ -1,36 +1,39 @@
-# C-03 旁通節流：不靠溢流閥降速 — YouTube Shorts 上傳資訊
+# C-03 Bleed-Off Flow Control — YouTube Shorts Upload Info
 
-- **影片檔案**：`shorts/C-03-bypass-throttle.mp4`
-- **規格**：1080 × 1920（9:16 直式）、30 fps、30.0 秒、H.264 + AAC
-- **互動練習連結**：https://dofliu.github.io/Hydraulic_Edu_Lab/#C-03
+- **Video File**: `shorts/C-03-bypass-throttle.mp4`
+- **Specs**: 1080 × 1920 (9:16 Vertical), 30 fps, 30.0s, H.264 + AAC Stereo
+- **Language**: English
+- **Credits**: Prof. Jui-Hung Liu's Lab, Department of Intelligent Automation Engineering, National Chin-Yi University of Technology (NCUT)
 
-## 建議標題
+## Suggested Title
 
-油壓節流降速一定要發熱嗎？30秒看懂「旁通節流迴路」 #油壓 #HydraulicEduLab #Shorts
+Slow Down a Hydraulic Cylinder Without Overheating! Bleed-Off Circuit in 30s #Hydraulics #Shorts
 
-## 建議簡介
+## Suggested Description
 
-用傳統入口節流降速時，泵壓一直頂在 60 bar，多餘的油全從溢流閥變成熱。
-改用「旁通節流（Bleed-off）」把節流閥並聯在主油路與油箱之間：
-✅ 多餘的油在負載壓力（約 20 bar）直接回油箱，溢流閥保持關閉、省電少發熱
-⚠️ 但代價是速度受負載影響大：碰到工件壓力一升高，旁通洩掉的油變多，進給速度跟著下降！
+In a standard meter-in circuit, pump pressure stays pinned at 60 bar and excess oil turns into heat across the relief valve.
+With a Bleed-Off (Bypass) flow control circuit, the throttle valve is wired in parallel from the pressure line to tank:
+- Excess oil returns at load pressure (~17 bar), keeping the relief valve closed and reducing energy waste.
+- Trade-off: speed is load-sensitive! When the slide hits a heavier workpiece, pressure rises, more flow escapes through the bypass, and feed speed drops.
 
-🔧 打開瀏覽器免費自己接油管實作（免安裝）：
-https://dofliu.github.io/Hydraulic_Edu_Lab/#C-03
+Produced by:
+Prof. Jui-Hung Liu's Lab
+Department of Intelligent Automation Engineering
+National Chin-Yi University of Technology (NCUT)
 
-#油壓 #液壓系統 #旁通節流 #機械工程 #工業自動化 #HydraulicEduLab #Shorts
+#Hydraulics #FluidPower #BleedOffCircuit #MechanicalEngineering #Automation #ISO1219 #NCUT #Shorts
 
-## 標籤（Tags）
+## Tags
 
-#油壓 #液壓系統 #旁通節流 #Bleed-off #ISO油壓符號 #機械教學 #Hydraulic Edu Lab #Shorts
+#Hydraulics #FluidPower #BleedOff #FlowControl #MechanicalEngineering #Automation #ISO1219 #NCUT #Shorts
 
-## 30 秒分鏡與字幕摘要
+## 30-Second Storyboard
 
-| 時間 | 段落 | 畫面重點 |
+| Time | Section | On-Screen Highlight |
 | --- | --- | --- |
-| 0.0–4.5s | 開場鉤子 | 節流降速， 一定要讓泵白白發熱嗎？（30 秒看懂「旁通節流」如何省電又降溫！） |
-| 4.5–11.5s | 迴路接法 | 關鍵接法：節流閥並聯回油箱 — 方向閥直通油壓缸，另從泵出口 P 拉旁路經節流閥回油箱 |
-| 11.5–16.2s | 即時模擬（前半） | 輕載進給：多餘油在 17 bar 旁通洩走，溢流閥完全沒開！ |
-| 16.2–20.5s | 即時模擬（後半） | 撞到工件負載加重 → 壓力升到 32 bar，速度掉到 10 mm/s！ |
-| 20.5–26.5s | 核心對比 | 入口節流 vs 旁通節流（4 L/min 進給） — 省電、不靠溢流閥發熱；但負載一變重，速度會跟著掉！ |
-| 26.5–30.0s | 互動實作 CTA | Hydraulic Edu Lab 線上實習＋下集預告：C-04 調速閥 — 負載變了速度不變！ |
+| 0.0–4.5s | Hook | Slow a Cylinder Without Overheating? — See how a bleed-off circuit saves pump power in 30 seconds! |
+| 4.5–11.5s | Circuit Wiring | Parallel Throttle Branch to Tank — Connect the directional valve straight to the cylinder, and branch a throttle valve off line P to tank. |
+| 11.5–16.2s | Live Simulation (Part 1) | Light load: excess oil bleeds off at 17 bar — the 60 bar relief valve stays shut! |
+| 16.2–20.5s | Live Simulation (Part 2) | Workpiece load hits → pressure rises to 32 bar and speed drops to 10 mm/s! |
+| 20.5–26.5s | Comparison | Meter-In vs. Bleed-Off (4 L/min Feed) — Saves power and cuts heat — but cylinder speed drops whenever load rises! |
+| 26.5–30.0s | Outro & Credits | Prof. Jui-Hung Liu's Lab · Department of Intelligent Automation Engineering · National Chin-Yi University of Technology (NCUT) |

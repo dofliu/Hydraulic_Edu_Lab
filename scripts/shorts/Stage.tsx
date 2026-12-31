@@ -14,7 +14,7 @@ import { circuitFor, settingOf } from '../../src/exercises/run';
 import { BASE_H, BASE_W, drawFaces, drawTags } from '../../src/iso/paint';
 import { RIG_THEME, drawRig, type RigState } from '../../src/rig/rigs';
 import { Sim } from '../../src/sim/sim';
-import { SHORT_SPECS, type ShortSpec } from './specs';
+import { LAB_CREDIT, SHORT_SPECS, type ShortSpec } from './specs';
 
 const FPS = 30;
 const TOTAL_FRAMES = 900; // 30.0 seconds
@@ -24,13 +24,13 @@ const CHAPTERS = [
   { start: 4.5, end: 11.5 }, // 1: Circuit wiring
   { start: 11.5, end: 20.5 }, // 2: Live simulation
   { start: 20.5, end: 26.5 }, // 3: Comparison & takeaway
-  { start: 26.5, end: 30.0 }, // 4: CTA & teaser
+  { start: 26.5, end: 30.0 }, // 4: Outro & NCUT Lab credits
 ];
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const easeOut = (t: number) => 1 - Math.pow(1 - clamp01(t), 3);
 
-/** 同步繪製 2.5D 機台到 canvas，確保每一格截圖與物理模擬完全同步 */
+/** Synchronously renders the 2.5D rig canvas on each deterministic frame */
 const SyncRigCanvas: React.FC<{ state: RigState; height: number }> = ({ state, height }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const theme = RIG_THEME[state.kind];
@@ -70,20 +70,19 @@ interface Snap {
   badge: string;
 }
 
-/** 預先建好對應影片每個模擬影格的步進器（每次呼叫只往前走 1/30 秒） */
 function createDriver(spec: ShortSpec) {
   const ex = exerciseById(spec.id)!;
   const work = ex.solution;
   let sim = new Sim(circuitFor(ex, work));
   let appliedUpTo = -1;
   let lastT = -1;
-  let badge = spec.cues[0]?.badge ?? '即時模擬運轉中';
+  let badge = spec.cues[0]?.badge ?? 'Live Simulation';
 
   const reset = () => {
     sim = new Sim(circuitFor(ex, work));
     appliedUpTo = -1;
     lastT = -1;
-    badge = spec.cues[0]?.badge ?? '即時模擬運轉中';
+    badge = spec.cues[0]?.badge ?? 'Live Simulation';
   };
 
   const applyUpTo = (simT: number) => {
@@ -100,12 +99,10 @@ function createDriver(spec: ShortSpec) {
   };
 
   return (videoSec: number): Snap => {
-    // Hook 段 (0..4.5s) 跑循環預覽；模擬段 (11.5..20.5s) 從頭精準跑完整劇本
     let targetT = 0;
     if (videoSec < 4.5) {
       targetT = videoSec * 1.1;
     } else if (videoSec < 11.5) {
-      // 接線教學段：保持靜止或剛啟動前的乾淨狀態
       reset();
       return { sim, badge };
     } else {
@@ -190,17 +187,16 @@ const Stage: React.FC = () => {
   const speed = cy ? Math.abs(sim.mmps(cy)) : 0;
   const heatKw = sim.heatKw();
 
-  // 字幕內容依章節切換
   let caption = spec.hookSub;
   if (activeCh === 1) caption = spec.wiringCaption;
   else if (activeCh === 2) caption = t < spec.simMidAt ? spec.simIntroCaption : spec.simMidCaption;
   else if (activeCh === 3) caption = spec.compareCaption ?? spec.takeaway;
-  else if (activeCh === 4) caption = '免安裝、免費互動模擬：馬上打開瀏覽器自己接接看！';
+  else if (activeCh === 4) caption = 'Follow for more interactive hydraulic circuit breakdowns!';
 
   return (
     <div className="sh-canvas">
       <div className="sh-content">
-        {/* 5 段式進度條 */}
+        {/* 5-segment progress bar */}
         <div className="sh-progress">
           {CHAPTERS.map((c, i) => {
             const fill = i < activeCh ? 100 : i > activeCh ? 0 : chProg * 100;
@@ -212,7 +208,7 @@ const Stage: React.FC = () => {
           })}
         </div>
 
-        {/* 頂部品牌與單元標題 */}
+        {/* Header */}
         <div className="sh-header">
           <div className="sh-brand">
             <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
@@ -228,7 +224,7 @@ const Stage: React.FC = () => {
 
         <h1 className="sh-ep-title">{spec.title}</h1>
 
-        {/* 主舞台 */}
+        {/* Main stage */}
         <div
           className="sh-stage"
           style={{
@@ -241,8 +237,8 @@ const Stage: React.FC = () => {
               <h2 className="sh-hook-q">{spec.hookTitle}</h2>
               <div className="sh-card">
                 <div className="sh-card-head">
-                  <span className="sh-chip">⚡ 即時物理模擬預覽</span>
-                  <span className="sh-chip warn">{pBar.toFixed(0)} bar · 溢流 0 kW</span>
+                  <span className="sh-chip">⚡ Live Physics Preview</span>
+                  <span className="sh-chip warn">{pBar.toFixed(0)} bar · {heatKw.toFixed(1)} kW Relief</span>
                 </div>
                 <SyncRigCanvas state={rigState} height={520} />
               </div>
@@ -253,7 +249,7 @@ const Stage: React.FC = () => {
             <div className="sh-card">
               <div className="sh-card-head">
                 <span className="sh-chip hot">🔧 {spec.wiringBadge}</span>
-                <span className="sh-chip">ISO 1219 標準符號</span>
+                <span className="sh-chip">ISO 1219 Symbols</span>
               </div>
               <div className="sh-bench-wrap" style={{ height: 740 }}>
                 <Bench
@@ -277,7 +273,7 @@ const Stage: React.FC = () => {
             <>
               <div className="sh-card" style={{ padding: '14px 16px' }}>
                 <div className="sh-card-head" style={{ marginBottom: 8 }}>
-                  <span className="sh-chip">油壓迴路（油管依壓力變色）</span>
+                  <span className="sh-chip">Hydraulic Circuit (Pressure-Colored)</span>
                   <span className={`sh-chip ${t >= spec.simMidAt ? 'warn' : 'hot'}`}>{badge}</span>
                 </div>
                 <div className="sh-bench-wrap" style={{ height: 420 }}>
@@ -303,21 +299,21 @@ const Stage: React.FC = () => {
 
               <div className="sh-kpi-row">
                 <div className={`sh-kpi ${pBar < 38 ? 'good' : 'amber'}`}>
-                  <span className="sh-kpi-label">系統壓力</span>
+                  <span className="sh-kpi-label">System Pressure</span>
                   <span className="sh-kpi-val">
                     {pBar.toFixed(1)}
                     <small>bar</small>
                   </span>
                 </div>
                 <div className={`sh-kpi ${speed >= 24 ? 'good' : 'amber'}`}>
-                  <span className="sh-kpi-label">滑台速度</span>
+                  <span className="sh-kpi-label">Slide Speed</span>
                   <span className="sh-kpi-val">
                     {speed.toFixed(0)}
                     <small>mm/s</small>
                   </span>
                 </div>
                 <div className={`sh-kpi ${heatKw < 0.02 ? 'good' : 'hot'}`}>
-                  <span className="sh-kpi-label">溢流發熱</span>
+                  <span className="sh-kpi-label">Relief Heat</span>
                   <span className="sh-kpi-val">
                     {heatKw.toFixed(2)}
                     <small>kW</small>
@@ -357,20 +353,24 @@ const Stage: React.FC = () => {
                   <path d="M7 20h11M18 14v12M18 20h7M7 11h18" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" fill="none" />
                 </svg>
               </div>
-              <h2>打開瀏覽器，自己接油管！</h2>
-              <div className="sh-cta-url">dofliu.github.io/Hydraulic_Edu_Lab</div>
+              <h2>Hydraulic Edu Lab</h2>
+              <div className="sh-credit-box">
+                <div className="sh-credit-lab">{LAB_CREDIT.lab}</div>
+                <div className="sh-credit-dept">{LAB_CREDIT.dept}</div>
+                <div className="sh-credit-univ">{LAB_CREDIT.univ}</div>
+              </div>
               <div className="sh-cta-next">▶ {spec.nextTeaser}</div>
             </div>
           )}
         </div>
 
-        {/* 底部重點字幕卡 */}
+        {/* Bottom safe-zone caption */}
         <div className="sh-caption-box">
           <p className="sh-caption-text">{caption}</p>
         </div>
       </div>
 
-      <div className="sh-foot">教學模擬數值經簡化 · 僅供油壓原理學習 · {spec.id}</div>
+      <div className="sh-foot">Educational simulation · Simplified hydraulic model · {spec.id}</div>
     </div>
   );
 };
