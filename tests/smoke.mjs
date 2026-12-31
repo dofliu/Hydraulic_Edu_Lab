@@ -1,10 +1,8 @@
 // 用真的瀏覽器把整個流程走一遍：npm run build 之後執行 npm run smoke
 // 走的是 dist/ 裡建置好的網站。中文、英文、桌機、手機都跑。
-import { createRequire } from 'node:module';
+import { chromium } from 'playwright';
 import { preview } from 'vite';
 
-// Playwright 裝在全域（NODE_PATH）時 ESM 的 import 找不到，改用 require
-const { chromium } = createRequire(import.meta.url)('playwright');
 const PORT = 4178;
 const base = `http://localhost:${PORT}/`;
 const IDS = ['A-01', 'A-02', 'B-01', 'B-02', 'B-03', 'C-01', 'C-02', 'D-01'];

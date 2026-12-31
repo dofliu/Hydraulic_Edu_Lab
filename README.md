@@ -40,7 +40,7 @@ npm run dev
 | --- | --- |
 | `npm test` | 模擬引擎、八題的參考接法與典型錯誤、翻譯完整性 |
 | `npm run build` | 型別檢查後建置到 `dist/` |
-| `npm run smoke` | 用真的瀏覽器把流程走一遍（要先 `npm run build`，需要 Playwright） |
+| `npm run smoke` | 用真的瀏覽器把流程走一遍（要先 `npm run build`；第一次要先執行 `npx playwright install chromium` 下載瀏覽器） |
 | `npm run i18n` | 列出還沒有英文的句子 |
 
 推到 `main` 後，`.github/workflows/pages.yml` 會跑測試並部署到 GitHub Pages

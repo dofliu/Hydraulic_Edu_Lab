@@ -1,7 +1,5 @@
 // 開發用：把每一題載入參考接法後截圖，用來調整版面。不是測試。
-import { createRequire } from 'node:module';
-// Playwright 裝在全域（NODE_PATH），ESM 的 import 找不到，改用 require
-const { chromium } = createRequire(import.meta.url)('playwright');
+import { chromium } from 'playwright';
 import { preview } from 'vite';
 
 const out = process.argv[2] || 'tests';
