@@ -13,7 +13,7 @@ export const UNITS: { id: UnitId; title: string; text: string }[] = [
 
 /** 之後要做的單元，先列在首頁讓老師與學生知道課程的全貌 */
 export const PLANNED: { title: string; items: string[] }[] = [
-  { title: tr('速度控制（續）'), items: [tr('調速閥：負載變了速度不變'), tr('差動迴路：快速前進')] },
+  { title: tr('速度控制（續）'), items: [tr('差動迴路：快速前進')] },
   { title: tr('壓力控制'), items: [tr('配衡閥：穩穩放下重物'), tr('順序閥：先夾緊再加工'), tr('減壓閥：一個泵兩種壓力'), tr('蓄壓器：保壓與緊急動力')] },
   { title: tr('電氣油壓'), items: [tr('電磁閥與極限開關'), tr('單一循環與連續往復'), tr('兩支缸的順序動作'), tr('用 PLC 控制油壓')] },
   { title: tr('故障診斷'), items: [tr('壓力上不去'), tr('缸不動或太慢'), tr('負載下滑'), tr('油溫過高')] },
@@ -422,6 +422,7 @@ const B03: Exercise = {
 };
 
 const FC = (x: number, y: number, more: Partial<Comp> = {}): Comp => ({ id: 'FC', kind: 'flowctl', x, y, name: tr('單向節流閥'), set: 100, range: [0, 100], ...more });
+const PC = (x: number, y: number, more: Partial<Comp> = {}): Comp => ({ id: 'PC', kind: 'pcflow', x, y, name: tr('調速閥'), set: 35, range: [0, 100], ...more });
 const V43 = (x: number, y: number): Comp => ({ id: 'V1', kind: 'dcv43', centre: 'closed', x, y, name: tr('4/3 閥（中位全閉）') });
 
 const C01: Exercise = {
@@ -733,6 +734,124 @@ const C03: Exercise = {
   ],
 };
 
+const C04: Exercise = {
+  id: 'C-04',
+  unit: 'C',
+  title: tr('調速閥：負載變了速度不變'),
+  brief: tr('鑽孔滑台碰到工件時切削阻力暴增。換上壓力補償調速閥，不管負載怎麼變，進給速度都維持穩定。'),
+  story: tr(
+    '鑽孔加工時，滑台頂著 800 N 輕載前進，走到 100 mm 碰到工件後切削阻力暴增到 2800 N。上一題的普通節流閥在負載增加時速度會大幅掉下來，導致刀具加工表面粗糙甚至卡死。這一題在進油路換裝「壓力補償調速閥」：內建壓力補償器自動感測負載，把節流口前後壓差鎖定在 4 bar，無論空載或重載切削，進給速度都始終如一。'
+  ),
+  goals: [
+    tr('輕載進給速度調到 20～28 mm/s'),
+    tr('碰到工件重載後，進給速度依然維持在 18～26 mm/s（速度降幅小於 15%）'),
+    tr('退刀（缸縮回）時油走單向閥快速回程（大於 90 mm/s）'),
+  ],
+  notes: [
+    tr('普通節流閥流量 Q = K·√Δp，當負載壓力升高時，節流口前後壓差 Δp 變小，進給速度大幅下滑。'),
+    tr('壓力補償調速閥在節流口前串聯減壓補償閥芯，透過先導通道偵測節流口後方的負載壓力，自動維持節流口前後壓差恆定（約 4 bar），因此流量與負載壓力無關。'),
+    tr('調速閥內部並聯一顆單向閥：A → B 進入調速與補償，B → A 則自由倒流，確保鑽孔後能全速退刀。'),
+  ],
+  size: [760, 620],
+  comps: [...base(60), V43(430, 390), PC(350, 262, { rot: 270, label: 'left' }), cyl(440, 130)],
+  fixed: [...SUPPLY_T, ...FEED],
+  loads: { CY: { force: 800, friction: 100, contactAt: 0.1, contactK: 20000 } },
+  rig: { kind: 'slide', cyl: 'CY', variant: 'drill' },
+  levers: { V1: { plus: tr('伸出（進給）'), minus: tr('縮回（退刀）') } },
+  knobs: ['PC'],
+  steps: () => {
+    const v = { light: 0, heavy: 0 };
+    return [
+      {
+        name: tr('手把推到「伸出」，量輕載進給速度'),
+        act: { pump: true, cmd: { V1: 1 } },
+        run: 2.5,
+        expect: (m) => {
+          const c = m.cyl('CY');
+          if (c.to < 2)
+            return [
+              need(
+                false,
+                '',
+                tr('滑台沒有伸出：方向閥 A 要接調速閥的 A 口，調速閥的 B 口接缸的 A 口；開度如果是 0% 請調大')
+              ),
+            ];
+          if (c.speed > 50)
+            return [
+              need(
+                false,
+                '',
+                tr('進給速度高達 {0} mm/s，油走單向閥全速前進：調速閥方向裝反了。A 口接方向閥 A，B 口接缸 A', f0(c.speed))
+              ),
+            ];
+          v.light = c.speed;
+          return [
+            need(
+              v.light >= 20 && v.light <= 28,
+              tr('輕載進給速度 {0} mm/s，在目標 20～28 mm/s 範圍內', f0(v.light)),
+              v.light > 28
+                ? tr('進給速度 {0} mm/s，目標 20～28 mm/s：調速閥開度再關小一點', f0(v.light))
+                : tr('進給速度 {0} mm/s，目標 20～28 mm/s：調速閥開度再開大一點', f0(v.light))
+            ),
+          ];
+        },
+      },
+      {
+        name: tr('繼續伸出碰到工件，量重載進給速度'),
+        run: 3.5,
+        expect: (m) => {
+          const c = m.cyl('CY');
+          v.heavy = c.speed;
+          const drop = v.light > 0 ? (v.light - v.heavy) / v.light : 0;
+          return [
+            need(
+              c.to > 105,
+              tr('滑台伸展至 {0} mm，已接觸工件進行重載切削', f0(c.to)),
+              tr('滑台未到達切削位置：請確認進給路徑')
+            ),
+            need(
+              v.heavy >= 18 && v.heavy <= 26 && drop < 0.15,
+              tr('重載進給速度 {0} mm/s（降幅僅 {1}%）：壓力補償維持速度穩定！', f0(v.heavy), f0(drop * 100)),
+              tr('重載速度掉到 {0} mm/s（降幅 {1}%）：檢查是否誤用普通節流閥或迴路洩漏', f0(v.heavy), f0(drop * 100))
+            ),
+          ];
+        },
+      },
+      {
+        name: tr('手把拉到「縮回」，量退刀速度'),
+        act: { cmd: { V1: -1 } },
+        run: 2.2,
+        expect: (m) => {
+          const backSpeed = -m.cyl('CY').speed;
+          return [
+            need(
+              m.cyl('CY').to < 2 && backSpeed > 90,
+              tr('退刀速度 {0} mm/s，油走旁通單向閥全速縮回到底', f0(backSpeed)),
+              tr('退刀速度只有 {0} mm/s：退刀時油應該走單向閥自由回流。檢查方向閥 B → 缸 B 是否接妥', f0(backSpeed))
+            ),
+          ];
+        },
+      },
+    ];
+  },
+  solution: { hoses: [h('V1.A', 'PC.A'), h('PC.B', 'CY.A'), h('V1.B', 'CY.B')], settings: { PC: 35 } },
+  guide: [
+    { text: tr('方向閥的 A 接到調速閥的 A 口'), focus: ['V1.A', 'PC.A'], done: (c) => c.joined('V1.A', 'PC.A') },
+    {
+      text: tr('調速閥的 B 口接到缸的 A 口'),
+      why: tr('伸出時油從 A 流入調速閥，經過壓力補償器與節流口從 B 口出來。'),
+      focus: ['PC.B', 'CY.A'],
+      done: (c) => c.joined('PC.B', 'CY.A'),
+    },
+    { text: tr('方向閥的 B 接到缸的 B 口'), focus: ['V1.B', 'CY.B'], done: (c) => c.joined('V1.B', 'CY.B') },
+    {
+      text: tr('啟動泵、推到「伸出」，把調速閥開度調到 35% 左右（速度落在 20～28 mm/s）'),
+      done: (c) => c.setting('PC') > 0 && c.pumpOn,
+    },
+    checkStep,
+  ],
+};
+
 const D01: Exercise = {
   id: 'D-01',
   unit: 'D',
@@ -824,5 +943,5 @@ const D01: Exercise = {
   ],
 };
 
-export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, D01];
+export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, D01];
 export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id);

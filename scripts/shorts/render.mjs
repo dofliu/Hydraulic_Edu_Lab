@@ -8,7 +8,6 @@ import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { createServer } from 'vite';
 import { generateAudioWav } from './audio.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -25,18 +24,68 @@ if (!id) {
 
 mkdirSync(OUT_DIR, { recursive: true });
 
-const server = await createServer({
-  root: ROOT,
-  server: { port: PORT, strictPort: true },
-  logLevel: 'error',
-});
-await server.listen();
+let server;
+let SHORT_SPECS, LAB_CREDIT;
 
-const { SHORT_SPECS, LAB_CREDIT } = await server.ssrLoadModule('/scripts/shorts/specs.ts');
+try {
+  const { createServer } = await import('vite');
+  server = await createServer({
+    root: ROOT,
+    server: { port: PORT, strictPort: true },
+    logLevel: 'error',
+  });
+  await server.listen();
+  ({ SHORT_SPECS, LAB_CREDIT } = await server.ssrLoadModule('/scripts/shorts/specs.ts'));
+} catch {
+  // Standalone fallback using bun build + node:http
+  const { execSync } = await import('node:child_process');
+  const { createServer: createHttpServer } = await import('node:http');
+  const { readFileSync, existsSync } = await import('node:fs');
+  const stageDir = '/tmp/shorts-stage';
+  mkdirSync(stageDir, { recursive: true });
+  execSync(`bun build ${join(ROOT, 'scripts/shorts/boot.tsx')} --outdir=${stageDir}`, { stdio: 'ignore' });
+  const specsBundle = join(stageDir, 'specs.js');
+  execSync(`bun build ${join(ROOT, 'scripts/shorts/specs.ts')} --outfile=${specsBundle}`, { stdio: 'ignore' });
+  ({ SHORT_SPECS, LAB_CREDIT } = await import(specsBundle));
+
+  const mime = { '.js': 'application/javascript', '.css': 'text/css', '.html': 'text/html' };
+  const stageHtml = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/boot.css" />
+    <title>Hydraulic Edu Lab — Shorts Studio</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/boot.js"></script>
+  </body>
+</html>`;
+
+  server = createHttpServer((req, res) => {
+    const url = new URL(req.url, `http://localhost:${PORT}`);
+    if (url.pathname === '/scripts/shorts/stage.html' || url.pathname === '/') {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      return res.end(stageHtml);
+    }
+    const p = join(stageDir, url.pathname.replace(/^\//, ''));
+    if (existsSync(p)) {
+      const ext = url.pathname.slice(url.pathname.lastIndexOf('.'));
+      res.writeHead(200, { 'Content-Type': mime[ext] || 'text/plain' });
+      return res.end(readFileSync(p));
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise((r) => server.listen(PORT, r));
+}
+
 const spec = SHORT_SPECS[id];
 if (!spec) {
   console.error(`No Shorts spec found for ${id}. Add it to scripts/shorts/specs.ts first.`);
-  await server.close();
+  if (server.close) await new Promise((r) => server.close(r));
   process.exit(1);
 }
 
@@ -44,7 +93,7 @@ if (!spec) {
 const allMeta = [spec.ytTitle, spec.ytDescription, spec.nextTeaser, ...(spec.ytTags || [])].join('\n');
 if (/github\.(com|io)/i.test(allMeta)) {
   console.error('[Shorts] Error: GitHub URL detected in Shorts metadata. Remove all GitHub URLs.');
-  await server.close();
+  if (server?.close) await new Promise((r) => server.close(r));
   process.exit(1);
 }
 
@@ -133,7 +182,7 @@ ffmpeg.stdin.end();
 
 const exitCode = await new Promise((resolve) => ffmpeg.on('close', resolve));
 await browser.close();
-await server.close();
+if (server?.close) await new Promise((r) => server.close(r));
 try {
   unlinkSync(wavPath);
 } catch {}

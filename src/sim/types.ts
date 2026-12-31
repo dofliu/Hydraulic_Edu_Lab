@@ -13,6 +13,7 @@ export type Kind =
   | 'check' // 單向閥
   | 'throttle' // 節流閥
   | 'flowctl' // 單向節流閥
+  | 'pcflow' // 壓力補償調速閥
   | 'pocheck'; // 液控單向閥
 
 /** 4/3 閥的中位：全閉、卸載（P 通 T）、全通、浮動（A、B 通 T） */
@@ -91,6 +92,7 @@ export const PORTS: Record<Kind, readonly string[]> = {
   check: ['A', 'B'],
   throttle: ['A', 'B'],
   flowctl: ['A', 'B'],
+  pcflow: ['A', 'B'],
   pocheck: ['A', 'B', 'X'],
 };
 

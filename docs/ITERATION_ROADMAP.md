@@ -13,7 +13,7 @@
   - 觀念：節流閥並聯在進油管與油箱之間，多餘油在負載壓力直接回油箱（溢流閥不開、省電少發熱），但負載上升時速度明顯下降。
   - 引擎／畫面：沿用既有 `throttle` 元件與 `slide` 機台，搭配工件接觸負載（`contactAt` / `contactK`）。
   - Shorts 影片：`shorts/C-03-bypass-throttle.mp4`
-- [ ] **C-04 調速閥：負載變了速度不變（Pressure-Compensated Flow Control）**
+- [x] **C-04 調速閥：負載變了速度不變（Pressure-Compensated Flow Control）**
   - 觀念：壓力補償器維持節流口前後壓差恆定，無論空載或撞到工件重載，進給速度維持穩定。
   - 引擎／畫面：新增壓力補償調速閥元件（`pcflow`）與 ISO 符號（節流口＋減壓補償箭頭）。
   - Shorts 影片：`shorts/C-04-flow-regulator.mp4`
@@ -106,3 +106,4 @@
 | 時間 (Asia/Taipei) | Commit | 新增案例 | Shorts 影片 | 驗證摘要 | 下一步建議 |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-31 21:47 | febbe34 | C-03 旁通節流（含 5 種典型錯誤與雙語）＋建立 30s YouTube Shorts 自動動畫產線 | `shorts/C-03-bypass-throttle.mp4`（英文版，1080×1920, 30s, 2.7 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | vitest 91/91、build、smoke 173/173、ffprobe + 6 影格目視確認 | C-04 調速閥（壓力補償流量閥） |
+| 2027-01-01 00:35 | 30a862b | C-04 調速閥：負載變了速度不變（新增 pcflow 元件／ISO 符號／5 種典型錯誤與雙語） | `shorts/C-04-flow-regulator.mp4`（英文版，1080×1920, 30s, 3.2 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 101/101、i18n 422 句全通過、ffprobe + 6 影格與響應式目視確認 | C-05 差動迴路（快速前進） |

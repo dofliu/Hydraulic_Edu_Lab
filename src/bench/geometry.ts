@@ -17,6 +17,7 @@ const LOCAL: Record<Kind, Record<string, Local>> = {
   check: { A: [-30, 0, -1, 0], B: [30, 0, 1, 0] },
   throttle: { A: [-30, 0, -1, 0], B: [30, 0, 1, 0] },
   flowctl: { A: [-40, 0, -1, 0], B: [40, 0, 1, 0] },
+  pcflow: { A: [-40, 0, -1, 0], B: [40, 0, 1, 0] },
   pocheck: { A: [-34, 0, -1, 0], B: [34, 0, 1, 0], X: [0, 30, 0, 1] },
 };
 
@@ -34,6 +35,7 @@ export const PLATE: Record<Kind, [number, number, number, number]> = {
   check: [-30, -22, 60, 44],
   throttle: [-30, -24, 60, 48],
   flowctl: [-40, -34, 80, 68],
+  pcflow: [-40, -34, 80, 68],
   pocheck: [-34, -30, 68, 60],
 };
 
