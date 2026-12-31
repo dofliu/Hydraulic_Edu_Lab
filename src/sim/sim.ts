@@ -26,6 +26,8 @@ const DP_LAM = 0.2 * BAR;
 /** 各元件的大小。流量係數 K：Q = K·√Δp（m³/s、Pa） */
 const K_DCV = 6e-7;
 const K_THROTTLE = 1.5e-7;
+const K_PCFLOW = 9.1e-8;
+const DP_COMP = 4 * BAR;
 const K_POCHECK = 2e-7;
 /** 溢流閥、單向閥打開後，每多 1 Pa 多流多少 */
 const G_RELIEF = 1e-9;
@@ -315,6 +317,27 @@ export class Sim {
         if (el.c.kind === 'flowctl') el.q -= this.seat(G_CHECK, n[1], n[0], P_CRACK);
         break;
       }
+      case 'pcflow': {
+        // 壓力補償調速閥：A 往 B 經過減壓補償閥芯與調速節流口；B 往 A 走旁通單向閥
+        const u = clamp(this.setting(el.c) / 100, 0, 1);
+        const dp = p[n[0]] - p[n[1]];
+        if (dp > 0 && u > 0) {
+          const dpEff = Math.min(dp, DP_COMP);
+          const mag = Math.max(dpEff, DP_LAM);
+          const qComp = K_PCFLOW * u * Math.sqrt(mag);
+          const gComp = dp < DP_COMP ? (0.5 * qComp) / mag : (0.05 * qComp) / Math.max(dp, DP_COMP);
+          this.Q[n[0]] -= qComp;
+          this.Q[n[1]] += qComp;
+          this.G[n[0]] += gComp;
+          this.G[n[1]] += gComp;
+          el.q = qComp;
+        } else {
+          el.q = 0;
+        }
+        // 單向閥旁路：B 往 A 自由通過
+        el.q -= this.seat(G_CHECK, n[1], n[0], P_CRACK);
+        break;
+      }
       case 'pocheck': {
         // A 往 B 自由通過；B 往 A 要靠先導口 X 的壓力把閥座頂開
         const free = this.seat(G_CHECK, n[0], n[1], P_CRACK);
@@ -505,6 +528,7 @@ export class Sim {
         case 'check':
         case 'throttle':
         case 'flowctl':
+        case 'pcflow':
         case 'pocheck':
           through('A', 'B', el.q);
           break;

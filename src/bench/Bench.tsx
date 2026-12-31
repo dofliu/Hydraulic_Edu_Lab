@@ -105,6 +105,7 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
       case 'relief':
         return tr('設定 {0} bar', settingOf(c.id));
       case 'flowctl':
+      case 'pcflow':
       case 'throttle':
         return tr('開度 {0}%', settingOf(c.id));
       case 'gauge':

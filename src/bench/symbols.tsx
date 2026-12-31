@@ -200,6 +200,20 @@ export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement
         </g>
       );
     }
+    case 'pcflow': {
+      const open = live.flow < -0.05 ? -3 : 0;
+      return (
+        <g>
+          <rect x={-31} y={-29} width={62} height={58} strokeDasharray="9 3 2 3" strokeWidth={1.2} />
+          <path d="M-40,0 H-24 M24,0 H40 M-24,-14 V14 M24,-14 V14 M-24,-14 H24 M-8,-23 Q0,-16 8,-23 M-8,-5 Q0,-12 8,-5" />
+          <path d="M-11,-3 L11,-26" markerEnd="url(#bn-arrow)" />
+          <path d="M0,-3 V-25" stroke={live.flow > 0.05 ? '#19C37D' : INK} strokeWidth={1.4} markerEnd="url(#bn-arrow)" />
+          <path d="M-4,-14 H4" stroke={live.flow > 0.05 ? '#19C37D' : INK} strokeWidth={1.4} />
+          <path d="M24,14 H10 M10,14 L-1,5 M10,14 L-1,23 M-9,14 H-24" />
+          <circle cx={-2 + open} cy={14} r={5.5} fill="#FFFFFF" />
+        </g>
+      );
+    }
     case 'pocheck': {
       const open = live.flow > 0.05 || live.spool > 0.02 ? 3 : 0;
       return (

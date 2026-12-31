@@ -197,6 +197,36 @@ describe('速度控制', () => {
     expect(good.cyl('CY').speed).toBeLessThan(60);
     expect(good.cyl('CY').speed).toBeGreaterThan(5);
   });
+  it('調速閥：負載從 800 N 增加到 2800 N，進給速度維持穩定', () => {
+    const PC: Comp = { ...at, id: 'PC', kind: 'pcflow', set: 35 };
+    const hoses = [...base, ...hose('PU.P-V.P', 'V.T-PU.T', 'V.A-PC.A', 'PC.B-CY.A', 'V.B-CY.B')];
+
+    // 1. 輕載 800 N
+    const simLight = build([PU, RV, G1, V43, PC, CY], hoses, { CY: { force: 800 } });
+    simLight.setPump(true);
+    simLight.setCmd('V', 1);
+    const mLight = measure(simLight, 1.5);
+    const vLight = mLight.cyl('CY').speed;
+    expect(vLight).toBeGreaterThan(20);
+    expect(vLight).toBeLessThan(30);
+
+    // 2. 重載 2800 N
+    const simHeavy = build([PU, RV, G1, V43, PC, CY], hoses, { CY: { force: 2800 } });
+    simHeavy.setPump(true);
+    simHeavy.setCmd('V', 1);
+    const mHeavy = measure(simHeavy, 1.5);
+    const vHeavy = mHeavy.cyl('CY').speed;
+    expect(vHeavy).toBeGreaterThan(20);
+    expect(vHeavy).toBeLessThan(30);
+
+    // 速度變化極小（小於 10%）
+    expect(Math.abs(vHeavy - vLight) / vLight).toBeLessThan(0.1);
+
+    // 縮回時走單向閥全速回程
+    simLight.setCmd('V', -1);
+    const mBack = measure(simLight, 1);
+    expect(-mBack.cyl('CY').speed).toBeGreaterThan(90);
+  });
 });
 
 describe('液控單向閥', () => {
