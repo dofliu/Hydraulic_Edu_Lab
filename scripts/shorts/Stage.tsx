@@ -1,0 +1,379 @@
+import '@fontsource/barlow/500.css';
+import '@fontsource/barlow/600.css';
+import '@fontsource/barlow/700.css';
+import '@fontsource/jetbrains-mono/500.css';
+import '@fontsource/jetbrains-mono/700.css';
+import '../../src/styles/base.css';
+import './stage.css';
+
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Bench } from '../../src/bench/Bench';
+import { exerciseById } from '../../src/exercises';
+import { circuitFor, settingOf } from '../../src/exercises/run';
+import { BASE_H, BASE_W, drawFaces, drawTags } from '../../src/iso/paint';
+import { RIG_THEME, drawRig, type RigState } from '../../src/rig/rigs';
+import { Sim } from '../../src/sim/sim';
+import { SHORT_SPECS, type ShortSpec } from './specs';
+
+const FPS = 30;
+const TOTAL_FRAMES = 900; // 30.0 seconds
+
+const CHAPTERS = [
+  { start: 0.0, end: 4.5 }, // 0: Hook
+  { start: 4.5, end: 11.5 }, // 1: Circuit wiring
+  { start: 11.5, end: 20.5 }, // 2: Live simulation
+  { start: 20.5, end: 26.5 }, // 3: Comparison & takeaway
+  { start: 26.5, end: 30.0 }, // 4: CTA & teaser
+];
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const easeOut = (t: number) => 1 - Math.pow(1 - clamp01(t), 3);
+
+/** 同步繪製 2.5D 機台到 canvas，確保每一格截圖與物理模擬完全同步 */
+const SyncRigCanvas: React.FC<{ state: RigState; height: number }> = ({ state, height }) => {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  const theme = RIG_THEME[state.kind];
+  useLayoutEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const w = canvas.clientWidth || 930;
+    const h = height;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const ratio = w / h;
+    const vw = ratio >= BASE_W / BASE_H ? BASE_H * ratio : BASE_W;
+    const vh = vw / ratio;
+    const scale = w / vw;
+    const g = drawRig(state);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = g.sky ?? theme.bg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.setTransform(scale, 0, 0, scale, (vw - BASE_W) * 0.5 * scale, (vh - BASE_H) * 0.5 * scale);
+    drawFaces(ctx, g, 1);
+    drawTags(ctx, g.tags, theme.leader, vw, vh, vw / w);
+  }, [state, height, theme]);
+
+  return (
+    <div className="sh-rig-box" style={{ height }}>
+      <canvas ref={ref} />
+    </div>
+  );
+};
+
+interface Snap {
+  sim: Sim;
+  badge: string;
+}
+
+/** 預先建好對應影片每個模擬影格的步進器（每次呼叫只往前走 1/30 秒） */
+function createDriver(spec: ShortSpec) {
+  const ex = exerciseById(spec.id)!;
+  const work = ex.solution;
+  let sim = new Sim(circuitFor(ex, work));
+  let appliedUpTo = -1;
+  let lastT = -1;
+  let badge = spec.cues[0]?.badge ?? '即時模擬運轉中';
+
+  const reset = () => {
+    sim = new Sim(circuitFor(ex, work));
+    appliedUpTo = -1;
+    lastT = -1;
+    badge = spec.cues[0]?.badge ?? '即時模擬運轉中';
+  };
+
+  const applyUpTo = (simT: number) => {
+    for (let i = appliedUpTo + 1; i < spec.cues.length; i++) {
+      const cue = spec.cues[i];
+      if (cue.at <= simT + 1e-6) {
+        if (cue.set) for (const [k, v] of Object.entries(cue.set)) sim.set(k, v);
+        if (cue.cmd) for (const [k, v] of Object.entries(cue.cmd)) sim.setCmd(k, v);
+        if (cue.pump !== undefined) sim.setPump(cue.pump);
+        if (cue.badge) badge = cue.badge;
+        appliedUpTo = i;
+      }
+    }
+  };
+
+  return (videoSec: number): Snap => {
+    // Hook 段 (0..4.5s) 跑循環預覽；模擬段 (11.5..20.5s) 從頭精準跑完整劇本
+    let targetT = 0;
+    if (videoSec < 4.5) {
+      targetT = videoSec * 1.1;
+    } else if (videoSec < 11.5) {
+      // 接線教學段：保持靜止或剛啟動前的乾淨狀態
+      reset();
+      return { sim, badge };
+    } else {
+      targetT = Math.max(0, videoSec - 11.5);
+    }
+
+    if (targetT < lastT - 1e-6 || lastT < 0) {
+      reset();
+      lastT = 0;
+      applyUpTo(0);
+    }
+    const dt = targetT - lastT;
+    if (dt > 1e-6) {
+      const steps = Math.max(1, Math.round(dt / (1 / FPS)));
+      const sub = dt / steps;
+      for (let k = 0; k < steps; k++) {
+        lastT += sub;
+        applyUpTo(lastT);
+        sim.step(sub);
+      }
+    }
+    return { sim, badge };
+  };
+}
+
+declare global {
+  interface Window {
+    __renderFrame?: (frame: number) => Promise<void>;
+    __ready?: boolean;
+  }
+}
+
+const Stage: React.FC = () => {
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get('id') || 'C-03';
+  const spec = SHORT_SPECS[id];
+  const ex = exerciseById(id);
+  const [frame, setFrame] = useState(0);
+
+  const driver = useMemo(() => (spec ? createDriver(spec) : null), [spec]);
+
+  useLayoutEffect(() => {
+    window.__renderFrame = (f: number) =>
+      new Promise<void>((resolve) => {
+        setFrame(f);
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
+    window.__ready = true;
+  }, []);
+
+  if (!spec || !ex || !driver) {
+    return <div style={{ padding: 60, fontSize: 36 }}>Unknown short spec: {id}</div>;
+  }
+
+  const t = Math.min(29.99, frame / FPS);
+  const chIdx = CHAPTERS.findIndex((c) => t >= c.start && t < c.end);
+  const activeCh = chIdx >= 0 ? chIdx : CHAPTERS.length - 1;
+  const chProg = clamp01((t - CHAPTERS[activeCh].start) / (CHAPTERS[activeCh].end - CHAPTERS[activeCh].start));
+  const enter = easeOut(Math.min(1, (t - CHAPTERS[activeCh].start) / 0.45));
+
+  const { sim, badge } = driver(t);
+  const cy = ex.rig.cyl;
+  const rigState: RigState = {
+    kind: ex.rig.kind,
+    variant: ex.rig.variant,
+    t,
+    pump: sim.pumpOn,
+    frac: cy ? sim.mm(cy) / Math.max(1, sim.strokeMm(cy)) : 0,
+    mm: cy ? sim.mm(cy) : 0,
+    mmps: cy ? sim.mmps(cy) : 0,
+    bar: sim.bar('PU.P'),
+    barA: cy ? sim.bar(`${cy}.A`) : 0,
+    barB: cy && sim.has(`${cy}.B`) ? sim.bar(`${cy}.B`) : 0,
+    relief: sim.lpm('RV'),
+    load: cy ? Math.abs(ex.loads[cy]?.force ?? 0) : 0,
+    fault: Boolean(sim.fault),
+    cav: cy ? sim.cavitated(`${cy}.A`) || sim.cavitated(`${cy}.B`) : false,
+    zoom: ex.rig.kind === 'slide' ? 1.18 : 1.32,
+  };
+
+  const pBar = sim.bar('PU.P');
+  const speed = cy ? Math.abs(sim.mmps(cy)) : 0;
+  const heatKw = sim.heatKw();
+
+  // 字幕內容依章節切換
+  let caption = spec.hookSub;
+  if (activeCh === 1) caption = spec.wiringCaption;
+  else if (activeCh === 2) caption = t < spec.simMidAt ? spec.simIntroCaption : spec.simMidCaption;
+  else if (activeCh === 3) caption = spec.compareCaption ?? spec.takeaway;
+  else if (activeCh === 4) caption = '免安裝、免費互動模擬：馬上打開瀏覽器自己接接看！';
+
+  return (
+    <div className="sh-canvas">
+      <div className="sh-content">
+        {/* 5 段式進度條 */}
+        <div className="sh-progress">
+          {CHAPTERS.map((c, i) => {
+            const fill = i < activeCh ? 100 : i > activeCh ? 0 : chProg * 100;
+            return (
+              <div className="sh-prog-seg" key={c.start}>
+                <div className="sh-prog-fill" style={{ width: `${fill}%` }} />
+              </div>
+            );
+          })}
+        </div>
+
+        {/* 頂部品牌與單元標題 */}
+        <div className="sh-header">
+          <div className="sh-brand">
+            <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+              <rect width="32" height="32" rx="7" fill="#E2694A" />
+              <path d="M7 20h11M18 14v12M18 20h7M7 11h18" stroke="#fff" strokeWidth="3" strokeLinecap="round" fill="none" />
+            </svg>
+            <span>Hydraulic Edu Lab</span>
+          </div>
+          <div className="sh-id-pill">
+            {spec.id} · {spec.unitLabel}
+          </div>
+        </div>
+
+        <h1 className="sh-ep-title">{spec.title}</h1>
+
+        {/* 主舞台 */}
+        <div
+          className="sh-stage"
+          style={{
+            opacity: 0.2 + 0.8 * enter,
+            transform: `translateY(${(1 - enter) * 24}px)`,
+          }}
+        >
+          {activeCh === 0 && (
+            <div className="sh-hook-card">
+              <h2 className="sh-hook-q">{spec.hookTitle}</h2>
+              <div className="sh-card">
+                <div className="sh-card-head">
+                  <span className="sh-chip">⚡ 即時物理模擬預覽</span>
+                  <span className="sh-chip warn">{pBar.toFixed(0)} bar · 溢流 0 kW</span>
+                </div>
+                <SyncRigCanvas state={rigState} height={520} />
+              </div>
+            </div>
+          )}
+
+          {activeCh === 1 && (
+            <div className="sh-card">
+              <div className="sh-card-head">
+                <span className="sh-chip hot">🔧 {spec.wiringBadge}</span>
+                <span className="sh-chip">ISO 1219 標準符號</span>
+              </div>
+              <div className="sh-bench-wrap" style={{ height: 740 }}>
+                <Bench
+                  size={ex.size}
+                  comps={ex.comps}
+                  loads={ex.loads}
+                  fixed={ex.fixed}
+                  hoses={ex.solution.hoses}
+                  sim={sim}
+                  frame={frame}
+                  settingOf={(cid) => settingOf(ex, ex.solution, cid)}
+                  focus={spec.highlightPorts}
+                  onConnect={() => {}}
+                  onRemove={() => {}}
+                />
+              </div>
+            </div>
+          )}
+
+          {activeCh === 2 && (
+            <>
+              <div className="sh-card" style={{ padding: '14px 16px' }}>
+                <div className="sh-card-head" style={{ marginBottom: 8 }}>
+                  <span className="sh-chip">油壓迴路（油管依壓力變色）</span>
+                  <span className={`sh-chip ${t >= spec.simMidAt ? 'warn' : 'hot'}`}>{badge}</span>
+                </div>
+                <div className="sh-bench-wrap" style={{ height: 420 }}>
+                  <Bench
+                    size={ex.size}
+                    comps={ex.comps}
+                    loads={ex.loads}
+                    fixed={ex.fixed}
+                    hoses={ex.solution.hoses}
+                    sim={sim}
+                    frame={frame}
+                    settingOf={(cid) => settingOf(ex, ex.solution, cid)}
+                    focus={[]}
+                    onConnect={() => {}}
+                    onRemove={() => {}}
+                  />
+                </div>
+              </div>
+
+              <div className="sh-card" style={{ padding: '12px 16px' }}>
+                <SyncRigCanvas state={rigState} height={350} />
+              </div>
+
+              <div className="sh-kpi-row">
+                <div className={`sh-kpi ${pBar < 38 ? 'good' : 'amber'}`}>
+                  <span className="sh-kpi-label">系統壓力</span>
+                  <span className="sh-kpi-val">
+                    {pBar.toFixed(1)}
+                    <small>bar</small>
+                  </span>
+                </div>
+                <div className={`sh-kpi ${speed >= 24 ? 'good' : 'amber'}`}>
+                  <span className="sh-kpi-label">滑台速度</span>
+                  <span className="sh-kpi-val">
+                    {speed.toFixed(0)}
+                    <small>mm/s</small>
+                  </span>
+                </div>
+                <div className={`sh-kpi ${heatKw < 0.02 ? 'good' : 'hot'}`}>
+                  <span className="sh-kpi-label">溢流發熱</span>
+                  <span className="sh-kpi-val">
+                    {heatKw.toFixed(2)}
+                    <small>kW</small>
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
+
+          {activeCh === 3 && (
+            <div className="sh-card sh-compare">
+              <h2>{spec.compareTitle}</h2>
+              {spec.compareRows.map((row, idx) => {
+                const grow = easeOut(clamp01((t - CHAPTERS[3].start - idx * 0.45) / 1.1));
+                return (
+                  <div className="sh-bar-item" key={row.label}>
+                    <div className="sh-bar-meta">
+                      <span>{row.label}</span>
+                      <span style={{ color: row.tone === 'good' ? '#6df0d8' : row.tone === 'bad' ? '#ff937a' : '#ffe082' }}>
+                        {row.valueText}
+                      </span>
+                    </div>
+                    <div className="sh-bar-track">
+                      <div className={`sh-bar-fill ${row.tone}`} style={{ width: `${row.pct * grow}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+              <div className="sh-takeaway">💡 {spec.takeaway}</div>
+            </div>
+          )}
+
+          {activeCh === 4 && (
+            <div className="sh-card sh-cta">
+              <div className="sh-cta-icon">
+                <svg viewBox="0 0 32 32" width="64" height="64" aria-hidden="true">
+                  <path d="M7 20h11M18 14v12M18 20h7M7 11h18" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" fill="none" />
+                </svg>
+              </div>
+              <h2>打開瀏覽器，自己接油管！</h2>
+              <div className="sh-cta-url">dofliu.github.io/Hydraulic_Edu_Lab</div>
+              <div className="sh-cta-next">▶ {spec.nextTeaser}</div>
+            </div>
+          )}
+        </div>
+
+        {/* 底部重點字幕卡 */}
+        <div className="sh-caption-box">
+          <p className="sh-caption-text">{caption}</p>
+        </div>
+      </div>
+
+      <div className="sh-foot">教學模擬數值經簡化 · 僅供油壓原理學習 · {spec.id}</div>
+    </div>
+  );
+};
+
+createRoot(document.getElementById('root')!).render(<Stage />);
+void TOTAL_FRAMES;

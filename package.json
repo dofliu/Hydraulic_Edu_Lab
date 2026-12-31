@@ -10,7 +10,8 @@
     "test": "vitest run",
     "preview": "vite preview",
     "i18n": "node scripts/i18n-keys.mjs",
-    "smoke": "node tests/smoke.mjs"
+    "smoke": "node tests/smoke.mjs",
+    "short": "node scripts/shorts/render.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^6.0.1",

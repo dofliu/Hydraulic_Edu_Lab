@@ -13,7 +13,7 @@ export const UNITS: { id: UnitId; title: string; text: string }[] = [
 
 /** 之後要做的單元，先列在首頁讓老師與學生知道課程的全貌 */
 export const PLANNED: { title: string; items: string[] }[] = [
-  { title: tr('速度控制（續）'), items: [tr('旁通節流'), tr('調速閥：負載變了速度不變'), tr('差動迴路：快速前進')] },
+  { title: tr('速度控制（續）'), items: [tr('調速閥：負載變了速度不變'), tr('差動迴路：快速前進')] },
   { title: tr('壓力控制'), items: [tr('配衡閥：穩穩放下重物'), tr('順序閥：先夾緊再加工'), tr('減壓閥：一個泵兩種壓力'), tr('蓄壓器：保壓與緊急動力')] },
   { title: tr('電氣油壓'), items: [tr('電磁閥與極限開關'), tr('單一循環與連續往復'), tr('兩支缸的順序動作'), tr('用 PLC 控制油壓')] },
   { title: tr('故障診斷'), items: [tr('壓力上不去'), tr('缸不動或太慢'), tr('負載下滑'), tr('油溫過高')] },
@@ -589,6 +589,150 @@ const C02: Exercise = {
   ],
 };
 
+const C03: Exercise = {
+  id: 'C-03',
+  unit: 'C',
+  title: tr('旁通節流：不靠溢流閥降速'),
+  brief: tr('把節流閥並聯在主油路與油箱之間，讓多的油在負載壓力直接回油箱，省電又少發熱。'),
+  story: tr(
+    '入口節流時泵壓一直頂在 60 bar，多的油全從溢流閥白白變成熱。換個接法：讓方向閥直通油壓缸，另拉一條分支經過節流閥回油箱（旁通節流）。滑台前半段頂著 1200 N 前進，走到 110 mm 碰到工件後阻力越來越大，觀察壓力與速度的變化。'
+  ),
+  goals: [
+    tr('前半段進給速度調到 25～35 mm/s'),
+    tr('進給時溢流閥保持關閉，泵壓低於 35 bar（不靠溢流閥分油）'),
+    tr('碰到工件負載變重時，觀察到速度明顯變慢（旁通節流的限制）'),
+  ],
+  notes: [
+    tr('旁通節流把節流閥並聯在主油路與油箱之間：多的油在負載壓力（約 20 bar）直接回油箱，不用頂開 60 bar 的溢流閥，效率較高、發熱較小。'),
+    tr('調整方向和入口節流相反：節流閥開度越大，旁通洩掉的油越多，缸就走得越慢。'),
+    tr('代價是速度受負載影響很大：負載一加重、油壓一升高，從旁通跑掉的油變多，缸的速度就掉下來。要穩住速度得靠下一題的調速閥。'),
+  ],
+  size: [860, 620],
+  comps: [
+    PU(540, 520),
+    { ...RV(175, 480, 60), label: 'left' },
+    G1(175, 350),
+    TK(175, 566),
+    { id: 'TH', kind: 'throttle', x: 340, y: 465, name: tr('節流閥'), set: 0, range: [0, 100], rot: 90, label: 'left' },
+    { ...TK(340, 566), id: 'TK2' },
+    V43(540, 360),
+    cyl(540, 130),
+  ],
+  fixed: [...SUPPLY_T, ...FEED],
+  loads: { CY: { force: 1200, friction: 80, contactAt: 0.11, contactK: 25000 } },
+  rig: { kind: 'slide', cyl: 'CY', variant: 'drill' },
+  levers: { V1: { plus: tr('伸出（進給）'), minus: tr('縮回（退刀）') } },
+  knobs: ['TH'],
+  steps: () => {
+    const v = { light: 0 };
+    return [
+      {
+        name: tr('手把推到「伸出」，量輕載進給速度與泵壓'),
+        act: { pump: true, cmd: { V1: 1 } },
+        run: 2.5,
+        expect: (m) => {
+          const c = m.cyl('CY');
+          const p = m.p('PU.P').avg;
+          if (c.to < 2)
+            return [
+              need(
+                false,
+                '',
+                tr('缸沒有伸出：方向閥 A → 缸的 A 口、方向閥 B → 缸的 B 口要接好；如果節流閥開太大把油全洩光了，開度要關小一點')
+              ),
+            ];
+          if (p > 45 || m.sim.lpm('RV') > 0.3)
+            return [
+              need(
+                false,
+                '',
+                tr('泵壓升到 {0} bar、溢流閥打開了：不要把節流閥串聯在進油管裡。旁通節流要把方向閥直通油壓缸，節流閥並聯在泵出口與油箱之間', f0(p))
+              ),
+            ];
+          v.light = c.speed;
+          return [
+            need(
+              v.light >= 25 && v.light <= 35,
+              tr('輕載進給速度 {0} mm/s，泵壓只有 {1} bar，溢流閥保持關閉', f0(v.light), f0(p)),
+              v.light > 70
+                ? tr('進給速度 {0} mm/s，幾乎是全速：節流閥沒有把多餘的油旁通回油箱。檢查泵出口 → 節流閥 → 油箱，並把開度調大', f0(v.light))
+                : v.light > 35
+                  ? tr('進給速度 {0} mm/s，目標 25～35 mm/s：旁通節流閥開度再開大一點，讓多一點油分流回油箱', f0(v.light))
+                  : tr('進給速度 {0} mm/s，目標 25～35 mm/s：旁通節流閥開度再關小一點，留多一點油給油壓缸', f0(v.light))
+            ),
+          ];
+        },
+      },
+      { name: tr('滑台前進直到碰到工件'), run: 1.8 },
+      {
+        name: tr('重載切削段：觀察壓力上升與速度下降'),
+        run: 2.5,
+        expect: (m) => {
+          const vHeavy = m.cyl('CY').speed;
+          const pHeavy = m.p('PU.P').avg;
+          return [
+            need(
+              v.light >= 25 && vHeavy > 2 && vHeavy < v.light - 5,
+              tr('碰到工件後壓力升到 {0} bar，速度掉到 {1} mm/s：這就是旁通節流受負載影響大的特性', f0(pHeavy), f0(vHeavy)),
+              tr('沒有測到重載減速的效果：確認節流閥接在旁通分支，並把輕載速度調在 25～35 mm/s')
+            ),
+            need(
+              m.sim.lpm('RV') < 0.2,
+              tr('即使重載，溢流閥仍未開啟（溢流發熱 0.00 kW）'),
+              tr('溢流閥開啟了（{0} L/min）：檢查節流閥是否誤接在主路串聯', f1(m.sim.lpm('RV')))
+            ),
+          ];
+        },
+      },
+      {
+        name: tr('手把拉到「縮回」，退回起點'),
+        act: { cmd: { V1: -1 } },
+        run: 2.8,
+        expect: (m) => [
+          need(
+            m.cyl('CY').to < 1,
+            tr('滑台順利縮回到底（退刀速度 {0} mm/s）', f0(-m.cyl('CY').speed)),
+            tr('滑台沒有縮回到底：檢查方向閥 B → 缸 B 口與節流閥開度')
+          ),
+        ],
+      },
+    ];
+  },
+  solution: { hoses: [h('V1.A', 'CY.A'), h('V1.B', 'CY.B'), h('PU.P', 'TH.A'), h('TH.B', 'TK2.T')], settings: { TH: 46 } },
+  guide: [
+    { text: tr('方向閥的 A 直接接到缸的 A 口'), focus: ['V1.A', 'CY.A'], done: (c) => c.joined('V1.A', 'CY.A') },
+    {
+      text: tr('方向閥的 B 直接接到缸的 B 口'),
+      why: tr('旁通節流不把節流閥串在缸的前後，主油路直通油壓缸。'),
+      focus: ['V1.B', 'CY.B'],
+      done: (c) => c.joined('V1.B', 'CY.B'),
+    },
+    {
+      text: tr('泵的出口 P 拉一條分支接到節流閥的 A'),
+      why: tr('從高壓進油路分出一條旁路，讓多餘的油在負載壓力下先洩走。'),
+      focus: ['PU.P', 'TH.A'],
+      done: (c) => c.joined('PU.P', 'TH.A') || c.joined('PU.P', 'TH.B'),
+    },
+    {
+      text: tr('節流閥的 B 接回下面的油箱'),
+      focus: ['TH.B', 'TK2.T'],
+      done: (c) =>
+        c.joined('TH.B', 'TK2.T') ||
+        c.joined('TH.B', 'PU.T') ||
+        c.joined('TH.B', 'TK.T') ||
+        c.joined('TH.A', 'TK2.T') ||
+        c.joined('TH.A', 'PU.T') ||
+        c.joined('TH.A', 'TK.T'),
+    },
+    {
+      text: tr('啟動泵、推到「伸出」，慢慢把節流閥開度調大，讓前半段速度落在 25～35 mm/s'),
+      why: tr('旁通開得越大，洩回油箱的油越多，缸就走得越慢；看壓力錶會停在 20 bar 左右，溢流閥完全沒開。'),
+      done: (c) => c.setting('TH') > 0 && c.pumpOn,
+    },
+    checkStep,
+  ],
+};
+
 const D01: Exercise = {
   id: 'D-01',
   unit: 'D',
@@ -680,5 +824,5 @@ const D01: Exercise = {
   ],
 };
 
-export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, D01];
+export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, D01];
 export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id);

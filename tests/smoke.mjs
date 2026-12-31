@@ -5,10 +5,10 @@ import { preview } from 'vite';
 
 const PORT = 4178;
 const base = `http://localhost:${PORT}/`;
-const IDS = ['A-01', 'A-02', 'B-01', 'B-02', 'B-03', 'C-01', 'C-02', 'D-01'];
+const IDS = ['A-01', 'A-02', 'B-01', 'B-02', 'B-03', 'C-01', 'C-02', 'C-03', 'D-01'];
 
 const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'silent' });
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROME_EXECUTABLE ? { executablePath: process.env.CHROME_EXECUTABLE } : {});
 const fails = [];
 let checks = 0;
 const ok = (cond, what) => {
@@ -94,7 +94,7 @@ const loadSolution = async (page) => {
   await page.locator('.cheer-actions a').click();
   await page.waitForFunction(() => location.hash === '#A-02');
   await go(page, '#home');
-  ok((await page.locator('.hm-cta span').innerText()).includes('1 / 8'), '首頁進度變成 1 / 8');
+  ok((await page.locator('.hm-cta span').innerText()).includes(`1 / ${IDS.length}`), `首頁進度變成 1 / ${IDS.length}`);
   ok((await page.locator('.hm-cards a.done').count()) === 1, 'A-01 的卡片標成已通過');
 
   // 重新整理後接法還在

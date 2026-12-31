@@ -1,0 +1,102 @@
+# Hydraulic Edu Lab — 持續推進路線圖與 YouTube Shorts 製作紀錄
+
+本文件追蹤 `Hydraulic_Edu_Lab` 每天 6 次的自動推進進度：
+- **每次推進新增 1 個互動油壓範例**（含物理模擬元件／ISO 符號／2.5D 機台／引導步驟／自動檢查／典型錯誤測試／中英雙語）。
+- **每次完成後製作 1 支可上傳 YouTube Shorts 的 30 秒直式動畫影片**（`1080×1920` 9:16、30 fps、30.0 秒、H.264 + AAC MP4，含真實模擬動畫、重點字幕、配樂與音效，以及對應的 YouTube 標題／說明／標籤腳本），存放在 `shorts/`。
+
+---
+
+## 推進清單（每輪挑下一個未勾選項目）
+
+### C 速度控制（續）
+- [x] **C-03 旁通節流（Bleed-off Flow Control）**
+  - 觀念：節流閥並聯在進油管與油箱之間，多餘油在負載壓力直接回油箱（溢流閥不開、省電少發熱），但負載上升時速度明顯下降。
+  - 引擎／畫面：沿用既有 `throttle` 元件與 `slide` 機台，搭配工件接觸負載（`contactAt` / `contactK`）。
+  - Shorts 影片：`shorts/C-03-bypass-throttle.mp4`
+- [ ] **C-04 調速閥：負載變了速度不變（Pressure-Compensated Flow Control）**
+  - 觀念：壓力補償器維持節流口前後壓差恆定，無論空載或撞到工件重載，進給速度維持穩定。
+  - 引擎／畫面：新增壓力補償調速閥元件（`pcflow`）與 ISO 符號（節流口＋減壓補償箭頭）。
+  - Shorts 影片：`shorts/C-04-flow-regulator.mp4`
+- [ ] **C-05 差動迴路：快速前進（Differential / Regenerative Circuit）**
+  - 觀念：把桿側回油導回無桿側進油口，流量相加（僅靠桿面積推進），伸出速度加倍但推力變小。
+  - 引擎／畫面：沿用既有元件（3/2 閥或 4/3 閥搭配三通接法）與 `slide` 機台。
+  - Shorts 影片：`shorts/C-05-differential-circuit.mp4`
+
+### E 壓力控制
+- [ ] **E-01 配衡閥：穩穩放下重物（Counterbalance Valve）**
+  - 觀念：垂直負載在出口加外部先導配衡閥建立背壓，防止失控墜落與氣穴，下降平穩不抖動。
+  - 引擎／畫面：新增配衡閥元件（`counterbalance`，含單向閥旁路與先導口 X）與 ISO 符號，搭配 `ram` 機台。
+  - Shorts 影片：`shorts/E-01-counterbalance.mp4`
+- [ ] **E-02 順序閥：先夾緊再加工（Sequence Valve）**
+  - 觀念：雙缸系統以順序閥設定開啟壓力，確保夾緊缸達到夾緊壓力後，加工缸才開始伸出。
+  - 引擎／畫面：新增順序閥元件（`sequence`，含外洩口／單向回油）與雙缸 2.5D 機台（`clampDrill`）。
+  - Shorts 影片：`shorts/E-02-sequence-valve.mp4`
+- [ ] **E-03 減壓閥：一個泵兩種壓力（Pressure Reducing Valve）**
+  - 觀念：主迴路維持高壓，夾緊支路透過常開型減壓閥限制二次側最高壓力，避免夾壞工件。
+  - 引擎／畫面：新增減壓閥元件（`reducing`）與雙壓力錶比較。
+  - Shorts 影片：`shorts/E-03-pressure-reducing.mp4`
+- [ ] **E-04 蓄壓器：保壓與緊急動力（Hydraulic Accumulator）**
+  - 觀念：充氣囊式蓄壓器儲存壓力油，在停泵時保壓並提供緊急行程；拆管前需操作手動洩壓閥。
+  - 引擎／畫面：新增蓄壓器元件（`accumulator`，氣體波義耳定律模型）與手動洩壓閥，搭配 2.5D 顯示充壓液位。
+  - Shorts 影片：`shorts/E-04-accumulator.mp4`
+
+### F 電氣油壓（Electro-Hydraulics）
+- [ ] **F-01 電磁閥與極限開關（Solenoid Valve & Limit Switch）**
+  - 觀念：以按鈕與線圈取代手把，結合繼電器自保持（Latching）與終點極限開關自動停止／復歸。
+  - 引擎／畫面：新增單／雙電磁方向閥控制與簡易按鈕／極限開關互動面板。
+  - Shorts 影片：`shorts/F-01-solenoid-limit-switch.mp4`
+- [ ] **F-02 單一循環與連續往復（Single & Continuous Reciprocation）**
+  - 觀念：前後兩顆極限開關（LS1／LS2）自動切換雙電磁閥，切換單次循環與連續往復模式。
+  - 引擎／畫面：擴充電氣控制面板與行程終點感測指示燈。
+  - Shorts 影片：`shorts/F-02-reciprocation-cycle.mp4`
+- [ ] **F-03 兩支缸的順序動作（A+ B+ B− A−）**
+  - 觀念：四顆極限開關控制雙缸四步循環，理解並消除訊號重疊（串聯步進／記憶繼電器）。
+  - 引擎／畫面：雙缸機台加上 4 顆極限開關狀態顯示與步驟追蹤器。
+  - Shorts 影片：`shorts/F-03-two-cylinder-sequence.mp4`
+
+### G 故障診斷（Troubleshooting）
+- [ ] **G-01 診斷實習：壓力上不去（Low System Pressure）**
+  - 觀念：透過移動式測試壓力錶量測各點壓力，判斷溢流閥卡開／設定過低或泵內漏。
+  - 引擎／畫面：引擎支援故障注入（fault injection）與診斷作答檢查。
+  - Shorts 影片：`shorts/G-01-troubleshoot-low-pressure.mp4`
+- [ ] **G-02 診斷實習：負載下滑與油溫過高（Load Drift & Overheating）**
+  - 觀念：比對中位壓力、溢流流量與發熱功率，找出內漏與無效溢流來源。
+  - Shorts 影片：`shorts/G-02-troubleshoot-drift-heat.mp4`
+
+### H 綜合案例（Capstone Systems）
+- [ ] **H-01 油壓沖床（Hydraulic Press）**
+  - 觀念：快速下降（差動／大流量）→ 慢速加壓 → 保壓 → 快速回程。
+  - Shorts 影片：`shorts/H-01-hydraulic-press.mp4`
+- [ ] **H-02 堆高機升降（Forklift Mast）**
+  - 觀念：單動舉升缸、出口節流限速下降與管路破裂防墜保護。
+  - Shorts 影片：`shorts/H-02-forklift-lift.mp4`
+- [ ] **H-03 夾緊與鑽孔工作站（Clamp & Drill Station）**
+  - 觀念：減壓閥控制夾緊力＋順序閥觸發進給＋調速閥穩定鑽孔速度。
+  - Shorts 影片：`shorts/H-03-clamp-and-drill.mp4`
+- [ ] **H-04 風力機油壓變槳與失壓安全煞車（Wind Turbine Pitch & Fail-Safe Brake）**
+  - 觀念：蓄壓器緊急順槳＋斷電／失壓時彈簧自動煞車（Fail-Safe）。
+  - Shorts 影片：`shorts/H-04-wind-turbine-brake.mp4`
+
+---
+
+## YouTube Shorts 影片標準規格
+
+每一支影片由 `node scripts/shorts/render.mjs <ID>` 產出：
+1. **解析度與幀率**：`1080 × 1920`（9:16 直式），`30 fps`，精準 `30.0 秒`（900 幀）。
+2. **編碼格式**：MP4（H.264 `yuv420p` + AAC 44.1 kHz 立體聲，`-movflags +faststart`），可直接上傳 YouTube Shorts。
+3. **五段式節奏**：
+   - `0.0–4.5s` 開場鉤子（問題拋出＋機台動態預覽）
+   - `4.5–11.5s` 迴路接法（ISO 實習台高亮關鍵元件與油路）
+   - `11.5–20.5s` 即時物理模擬（上方 ISO 迴路壓力變色＋油流動畫，下方 2.5D 機台動作＋即時壓力／速度／發熱讀值）
+   - `20.5–26.5s` 核心對比與重點結論（關鍵數據比較圖）
+   - `26.5–30.0s` 互動號召（開啟 Hydraulic Edu Lab 自己接接看＋下集預告）
+4. **安全區域**：標題與字幕避開底部 240px 與右側 140px 的 YouTube Shorts 介面遮擋區。
+5. **配套文案**：同步產出 `shorts/<slug>.md`，內含 YouTube 標題、簡介、標籤與 30 秒口播稿。
+
+---
+
+## 推進紀錄（Iteration Log）
+
+| 時間 (Asia/Taipei) | Commit | 新增案例 | Shorts 影片 | 驗證摘要 | 下一步建議 |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-31 21:47 | initial-c03 | C-03 旁通節流（含 5 種典型錯誤與雙語）＋建立 30s YouTube Shorts 自動動畫產線 | `shorts/C-03-bypass-throttle.mp4`（1080×1920, 30s, 2.8 MB） | vitest 91/91、build、smoke 173/173、ffprobe + 影格目視確認 | C-04 調速閥（壓力補償流量閥） |
