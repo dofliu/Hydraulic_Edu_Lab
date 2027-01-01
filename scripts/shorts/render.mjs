@@ -138,12 +138,16 @@ for (const checkFrame of [30, 180, 420, 690, 840]) {
 
 console.log(`[Shorts] Rendering ${TOTAL_FRAMES} frames (1080×1920 @ ${FPS}fps) → ${mp4Path}`);
 
+await page.evaluate((idx) => window.__renderFrame(idx), 0);
+const firstJpg = await page.screenshot({ type: 'jpeg', quality: 92 });
+
 const ffmpeg = spawn(
   'ffmpeg',
   [
     '-y',
     '-f', 'image2pipe',
     '-vcodec', 'mjpeg',
+    '-s', '1080x1920',
     '-framerate', String(FPS),
     '-i', 'pipe:0',
     '-i', wavPath,
@@ -166,8 +170,10 @@ ffmpeg.stderr.on('data', (d) => {
   ffmpegErr += d.toString();
 });
 
+ffmpeg.stdin.write(firstJpg);
+
 const t0 = Date.now();
-for (let f = 0; f < TOTAL_FRAMES; f++) {
+for (let f = 1; f < TOTAL_FRAMES; f++) {
   await page.evaluate((idx) => window.__renderFrame(idx), f);
   const jpg = await page.screenshot({ type: 'jpeg', quality: 92 });
   if (!ffmpeg.stdin.write(jpg)) {
