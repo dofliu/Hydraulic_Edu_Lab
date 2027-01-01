@@ -10,11 +10,12 @@ export const UNITS: { id: UnitId; title: string; text: string }[] = [
   { id: 'C', title: tr('速度控制'), text: tr('速度由流量決定。節流閥裝在進油還是回油，遇到會自己往下掉的負載差很多。') },
   { id: 'D', title: tr('負載保持'), text: tr('滑軸閥一定會內漏。要讓負載長時間停住不下滑，得靠閥座式的閥。') },
   { id: 'E', title: tr('壓力控制'), text: tr('用壓力閥調配各支路的壓力：配衡防墜、順序動作、減壓夾緊與蓄壓保壓。') },
+  { id: 'F', title: tr('電氣油壓'), text: tr('用按鈕、繼電器自保持與極限開關驅動電磁閥，邁向自動化控制。') },
 ];
 
 /** 之後要做的單元，先列在首頁讓老師與學生知道課程的全貌 */
 export const PLANNED: { title: string; items: string[] }[] = [
-  { title: tr('電氣油壓'), items: [tr('電磁閥與極限開關'), tr('單一循環與連續往復'), tr('兩支缸的順序動作'), tr('用 PLC 控制油壓')] },
+  { title: tr('電氣油壓'), items: [tr('單一循環與連續往復'), tr('兩支缸的順序動作'), tr('用 PLC 控制油壓')] },
   { title: tr('故障診斷'), items: [tr('壓力上不去'), tr('缸不動或太慢'), tr('負載下滑'), tr('油溫過高')] },
   { title: tr('綜合案例'), items: [tr('油壓沖床'), tr('堆高機升降'), tr('夾緊與鑽孔'), tr('風力機的油壓變槳與煞車')] },
 ];
@@ -1722,5 +1723,178 @@ const E04: Exercise = {
   ],
 };
 
-export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01, E01, E02, E03, E04];
+const F01: Exercise = {
+  id: 'F-01',
+  unit: 'F',
+  title: tr('電磁閥與極限開關'),
+  brief: tr('以按鈕、繼電器自保持與終點極限開關控制 4/2 單電磁閥，按一下自動伸出到底並退回。'),
+  story: tr(
+    '自動化送料台不再由作業員一直扳著手把，而是改用一顆「4/2 單電磁閥（線圈 Y1，彈簧復歸）」與 24 V DC 電氣控制迴路。按一下常開啟動按鈕 PB1 後，繼電器 K1 必須透過「自保持接點」維持通電，讓油壓缸持續推進 800 N 負載；抵達行程終點（200 mm）壓觸常閉極限開關 LS2 時，自動切斷 K1 與 Y1，靠彈簧復歸退回原點待命。另外，常閉停止按鈕 PB0 可在行程中途立即斷電復歸，保障操作安全。'
+  ),
+  goals: [
+    tr('完成油壓接線：泵 P → 電磁閥 P、電磁閥 T → 油箱、A/B → 雙動缸 A/B'),
+    tr('開啟電氣控制面板的「K1 自保持」，放開 PB1 後仍持續伸出'),
+    tr('開啟「LS2 終點復歸」，觸及 200 mm 極限開關後自動切斷並退回'),
+    tr('確認按下 PB0（常閉停止按鈕）可於中途立即斷電復歸'),
+  ],
+  notes: [
+    tr('手把改線圈：4/2 單電磁閥通電（Y1 ON）時 P→A、B→T 伸出；斷電時由右側彈簧復歸 P→B、A→T 縮回。'),
+    tr('自保持迴路（Latching）：PB1 是按放式按鈕。把 K1 常開接點並聯在 PB1 兩端，通電後 K1 會把自己鎖住，放開按鈕也不會斷電。'),
+    tr('為什麼停止按鈕 PB0 與極限開關 LS2 都用常閉（NC）接點？因為只要電線斷線或按鈕故障，迴路會立刻失電退回（失壓／斷線安全）。'),
+    tr('數值驗算：雙動缸 32/20 mm，伸出壓力 ≈ (800 + 40) N ÷ 8.04 cm² ≈ 10.4 bar；伸出速度 ≈ 83 mm/s（約 2.4 s 觸發 LS2），縮回速度 ≈ 136 mm/s。'),
+  ],
+  size: [840, 620],
+  comps: [
+    ...base(50),
+    { id: 'V1', kind: 'sol42', x: 430, y: 380, name: tr('4/2 單電磁閥'), label: 'right' },
+    cyl(450, 140, { label: 'above' }),
+  ],
+  fixed: [...SUPPLY_T],
+  loads: { CY: { force: 0, friction: 800 } },
+  rig: { kind: 'slide', cyl: 'CY', variant: 'electro' },
+  levers: {},
+  knobs: ['RV'],
+  electro: {
+    valve: 'V1',
+    coil: 'Y1',
+    cyl: 'CY',
+    ls2Id: 'LS2',
+    ls2At: 198,
+    defaultLatch: false,
+    defaultLs2: false,
+  },
+  steps: (): Step[] => [
+    {
+      name: tr('未按按鈕（彈簧復歸）：缸保持在原點'),
+      act: { pump: true, input: { PB1: false, PB0: false } },
+      run: 0.8,
+      expect: (m) => {
+        const x = m.cyl('CY').to;
+        return [
+          need(!m.fault, tr('系統無超壓'), tr('系統超壓跳脫')),
+          need(
+            x < 2,
+            tr('Y1 斷電時彈簧復歸在原點（{0} mm）', f0(x)),
+            x > 20
+              ? tr('A、B 油管接反了：未按按鈕（彈簧復歸位）時缸應該縮在原點，結果卻伸出去（{0} mm）', f0(x))
+              : tr('未按按鈕時缸沒有留在原點（{0} mm）', f0(x))
+          ),
+        ];
+      },
+    },
+    {
+      name: tr('短按 PB1（0.3 s）後放開：測試 K1 自保持'),
+      act: { input: { PB1: true, PB0: false } },
+      run: 0.3,
+      expect: (m) => [need(!m.fault, tr('啟動瞬間壓力正常'), tr('系統超壓跳脫'))],
+    },
+    {
+      name: tr('放開 PB1：確認 K1 鎖住並持續前進'),
+      act: { input: { PB1: false, PB0: false } },
+      run: 0.9,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        const p = m.p('PU.P').end;
+        const latched = m.sim.relayOn();
+        if (c.to > 40 && latched) {
+          return [note(tr('放開 PB1 後 K1 維持自保持，缸推進至 {0} mm（速度 {1} mm/s，壓力 {2} bar）', f0(c.to), f0(c.speed), f0(m.p('CY.A').end)))];
+        }
+        if (!m.sim.joined('PU.P', 'V1.P')) {
+          return [need(false, '', tr('電磁閥通電後缸沒有伸出：檢查泵出口 P → 電磁閥 V1.P'))];
+        }
+        if (!m.sim.toTank('V1.T')) {
+          return [need(false, '', tr('電磁閥的 T 口沒有接回油箱：有桿腔的油排不出去，缸推不動'))];
+        }
+        if (!m.sim.joined('V1.B', 'CY.B')) {
+          return [need(false, '', tr('油壓缸卡住推不動：檢查電磁閥 B 口是否接到缸的 B 口'))];
+        }
+        if (!latched && (m.sim.settings['K1'] ?? 0) < 0.5) {
+          return [need(false, '', tr('放開按鈕後缸立刻縮回（僅伸到 {0} mm）：未啟用 K1 繼電器自保持接點', f0(c.to)))];
+        }
+        if (p >= 45 && c.to < 10) {
+          return [need(false, '', tr('壓力頂到溢流閥（{0} bar）但缸推不動：檢查電磁閥 A、B 與油壓缸的管路', f0(p)))];
+        }
+        return [need(false, '', tr('放開 PB1 後缸未持續前進（位置 {0} mm）：檢查油壓管路與 K1 自保持開關', f0(c.to)))];
+      },
+    },
+    {
+      name: tr('抵達 200 mm：LS2 極限開關自動切斷並退回'),
+      run: 1.5,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        const vNow = m.sim.mmps('CY');
+        const on = m.sim.relayOn();
+        return [
+          need(!m.fault, tr('行程終點無超壓'), tr('系統超壓跳脫')),
+          need(
+            !on && vNow < -80,
+            tr('壓觸 LS2 後自動切斷 K1／Y1，正高速退回（{0} mm，{1} mm/s）', f0(c.to), f0(Math.abs(vNow))),
+            c.to >= 195 && on
+              ? tr('缸停在 200 mm 無法自動退回，溢流閥持續發熱：LS2 極限開關未串聯進 K1 線圈迴路')
+              : tr('缸尚未順利觸發 LS2 自動退回（目前 {0} mm，速度 {1} mm/s）', f0(c.to), f0(vNow))
+          ),
+        ];
+      },
+    },
+    {
+      name: tr('自動縮回原點並停機待命'),
+      run: 2.2,
+      expect: (m) => [
+        need(
+          m.cyl('CY').to < 2 && !m.sim.relayOn(),
+          tr('已自動退回原點（{0} mm），K1／Y1 保持斷電待命', f0(m.cyl('CY').to)),
+          tr('未能完全退回原點（目前 {0} mm）', f0(m.cyl('CY').to))
+        ),
+      ],
+    },
+    {
+      name: tr('中途停止測試（PB0 常閉）：觸發立即斷電復歸'),
+      act: { input: { PB1: true, PB0: false } },
+      run: 0.3,
+      expect: (m) => [need(m.sim.relayOn(), tr('再次啟動成功（K1 通電）'), tr('再次按下 PB1 後 K1 未能吸合'))],
+    },
+    {
+      name: tr('按下 PB0 切斷自保持並退回原點'),
+      act: { input: { PB1: false, PB0: true } },
+      run: 0.25,
+      expect: (m) => [need(!m.sim.relayOn() && !m.sim.coilOn(), tr('PB0 斷開，K1 與 Y1 立即失電'), tr('按下 PB0 後 K1 仍未斷開'))],
+    },
+    {
+      name: tr('放開 PB0：確認保持停機並回到原點'),
+      act: { input: { PB1: false, PB0: false } },
+      run: 1.5,
+      expect: (m) => [
+        need(
+          !m.sim.relayOn() && m.cyl('CY').to < 2,
+          tr('放開 PB0 後不會自行誤啟動，缸安全回到原點（{0} mm）', f0(m.cyl('CY').to)),
+          tr('PB0 復歸後狀態異常（位置 {0} mm）', f0(m.cyl('CY').to))
+        ),
+      ],
+    },
+  ],
+  solution: {
+    hoses: [h('PU.P', 'V1.P'), h('V1.T', 'PU.T'), h('V1.A', 'CY.A'), h('V1.B', 'CY.B')],
+    settings: { RV: 50, K1: 1, LS2: 1 },
+  },
+  guide: [
+    { text: tr('泵的出口 P 接到電磁閥 V1.P'), focus: ['PU.P', 'V1.P'], done: (c) => c.joined('PU.P', 'V1.P') },
+    { text: tr('電磁閥 V1.T 接回動力單元油箱（PU.T）'), focus: ['V1.T', 'PU.T'], done: (c) => c.joined('V1.T', 'PU.T') || c.joined('V1.T', 'TK.T') },
+    { text: tr('電磁閥 A 口接到油壓缸無桿腔 CY.A'), focus: ['V1.A', 'CY.A'], done: (c) => c.joined('V1.A', 'CY.A') },
+    { text: tr('電磁閥 B 口接到油壓缸有桿腔 CY.B'), focus: ['V1.B', 'CY.B'], done: (c) => c.joined('V1.B', 'CY.B') },
+    {
+      text: tr('在下方電氣面板開啟「K1 自保持」'),
+      why: tr('先保持關閉按一下 PB1，會發現手一放缸就彈回去；開啟 K1 自保持後才會持續前進。'),
+      done: (c) => c.setting('K1') >= 1,
+    },
+    {
+      text: tr('在下方電氣面板開啟「LS2 終點復歸」'),
+      why: tr('未串聯 LS2 時缸會頂死在 200 mm 持續溢流發熱；串聯後壓到終點即自動退回。'),
+      done: (c) => c.setting('LS2') >= 1,
+    },
+    { text: tr('啟動泵，按一下「PB1 啟動」看缸自動伸出並退回'), done: (c) => c.pumpOn || c.passed },
+    checkStep,
+  ],
+};
+
+export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01, E01, E02, E03, E04, F01];
 export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id);

@@ -2,8 +2,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { tr } from '../i18n';
 import type { Sim } from '../sim/sim';
-import { PORTS, split, type Comp, type Hose, type Load, type PortRef } from '../sim/types';
-import { PLATE, allPorts, bounds, hosePath, hosePoint, pressureColor, type PortGeo } from './geometry';
+import { PORTS, split, type Comp, type ElectroConfig, type Hose, type Load, type PortRef } from '../sim/types';
+import { PLATE, STROKE_PX, allPorts, bounds, hosePath, hosePoint, pressureColor, type PortGeo } from './geometry';
 import { INK, Symbol, type Live } from './symbols';
 
 interface Props {
@@ -19,6 +19,8 @@ interface Props {
   settingOf(id: string): number;
   /** 引導要學生注意的油口 */
   focus: PortRef[];
+  /** 電氣油壓極限開關標記（若有） */
+  electro?: ElectroConfig;
   onConnect(a: PortRef, b: PortRef): void;
   onRemove(index: number): void;
 }
@@ -30,7 +32,7 @@ export const portName = (comps: Comp[], r: PortRef): string => {
   return tr('{0}的 {1} 口', comps.find((c) => c.id === id)?.name ?? id, port);
 };
 
-export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, frame, settingOf, focus, onConnect, onRemove }) => {
+export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, frame, settingOf, focus, electro, onConnect, onRemove }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [sel, setSel] = useState<PortRef | null>(null);
   const [pick, setPick] = useState<number | null>(null);
@@ -94,6 +96,7 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
   const liveOf = (c: Comp): Live => ({
     pump: sim.pumpOn,
     spool: sim.spool(c.id),
+    cmd: sim.cmd(c.id),
     frac: c.kind === 'cyl' || c.kind === 'cyl1' ? sim.mm(c.id) / Math.max(1, sim.strokeMm(c.id)) : 0,
     bar: Object.fromEntries(PORTS[c.kind].map((port) => [port, sim.bar(`${c.id}.${port}`)])),
     flow: sim.lpm(c.id),
@@ -255,7 +258,7 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
         const b = bounds(c);
         const text = value(c);
         // 名稱放在不會被油管蓋住的那一側
-        const valve = c.kind === 'dcv43' || c.kind === 'dcv42' || c.kind === 'dcv32';
+        const valve = c.kind === 'dcv43' || c.kind === 'dcv42' || c.kind === 'dcv32' || c.kind === 'sol42';
         const where = c.label ?? (c.kind === 'gauge' || c.kind === 'pocheck' ? 'above' : c.kind === 'relief' || c.kind === 'counterbalance' || c.kind === 'sequence' || valve ? 'right' : 'below');
         const side = where === 'left' || where === 'right';
         const x = where === 'left' ? b.x0 - 9 : where === 'right' ? b.x1 + 9 : (b.x0 + b.x1) / 2;
@@ -274,6 +277,30 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
           </g>
         );
       })}
+
+      {electro &&
+        (() => {
+          const cy = comps.find((k) => k.id === electro.cyl);
+          if (!cy) return null;
+          const stroke = cy.stroke ?? 200;
+          const lsFrac = Math.max(0, Math.min(1, electro.ls2At / Math.max(1, stroke)));
+          const px = -100 + lsFrac * STROKE_PX;
+          const lsId = electro.ls2Id ?? 'LS2';
+          const hit = sim.lsHit(lsId);
+          // 放在活塞桿頂端正上方，避免與缸體、油口及負載箭頭重疊
+          const sx = cy.x + px + 197;
+          const sy = cy.y - 24;
+          return (
+            <g className="bn-ls-marker" transform={`translate(${sx},${sy})`} pointerEvents="none">
+              <line x1={0} y1={0} x2={0} y2={13} stroke={hit ? '#E5432D' : '#8EE6D5'} strokeWidth={2} strokeDasharray="3 2" />
+              <circle cx={0} cy={0} r={5.5} fill={hit ? '#E5432D' : '#1E2D38'} stroke={hit ? '#FFD166' : '#8EE6D5'} strokeWidth={2} />
+              <rect x={-21} y={-28} width={42} height={19} rx={5} fill={hit ? '#E5432D' : '#12202B'} stroke={hit ? '#FFD166' : '#8EE6D5'} strokeWidth={1.5} />
+              <text x={0} y={-14.5} textAnchor="middle" fontSize={11} fontWeight={700} fontFamily="var(--mono)" fill="#FFFFFF">
+                {lsId}
+              </text>
+            </g>
+          );
+        })()}
 
       {picked && pickA && pickB && (
         <g

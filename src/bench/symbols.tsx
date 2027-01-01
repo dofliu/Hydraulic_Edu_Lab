@@ -18,6 +18,8 @@ export interface Live {
   flow: number;
   /** 負載的力（N） */
   load: number;
+  /** 電磁閥線圈激磁指令（>0 表示通電） */
+  cmd?: number;
 }
 
 type BoxKind = 'par' | 'cross' | 'p2a' | 'a2t' | Centre;
@@ -147,6 +149,29 @@ export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement
             <path d="M-32,-24 V24" />
             <path d="M-96,0 H-102 L-109,-15" />
             <circle cx={-109} cy={-15} r={4} fill={INK} />
+            <path d={`M32,0 ${SPRING}`} />
+          </g>
+        </g>
+      );
+    }
+    case 'sol42': {
+      const energized = (live.cmd ?? 0) > 0;
+      const coilColor = energized ? '#19C37D' : '#FFFFFF';
+      return (
+        <g>
+          <path d="M-16,34 V24 M16,34 V24 M-16,-34 V-24 M16,-34 V-24" />
+          <g transform={`translate(${((live.spool + 1) / 2) * 64},0)`}>
+            <Box kind="par" at={-64} />
+            <Box kind="cross" at={0} />
+            <rect x={-96} y={-24} width={128} height={48} />
+            <path d="M-32,-24 V24" />
+            {/* ISO 1219 電磁線圈符號（左側），通電時亮綠 */}
+            <rect x={-128} y={-12} width={32} height={24} fill={coilColor} stroke={INK} strokeWidth={1.8} />
+            <path d="M-128,12 L-96,-12" stroke={INK} strokeWidth={1.5} />
+            <text x={-112} y={-16} textAnchor="middle" className="bn-sym-text" fontSize={10} fontWeight={700} fill={energized ? '#0C7550' : INK} stroke="none">
+              Y1
+            </text>
+            {/* 右側彈簧復歸 */}
             <path d={`M32,0 ${SPRING}`} />
           </g>
         </g>

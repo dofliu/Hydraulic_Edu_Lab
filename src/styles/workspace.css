@@ -476,6 +476,110 @@
   background: #fbfbf8;
 }
 
+/* ----- 電氣油壓控制面板與階梯圖 ----- */
+.ctl-pb-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ctl-pb-start,
+.ctl-pb-stop {
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ctl-pb-start {
+  background: #148f60;
+  color: #ffffff;
+  border-color: #0b5d3e;
+}
+.ctl-pb-stop {
+  background: #c83e2b;
+  color: #ffffff;
+  border-color: #8a2413;
+}
+.ctl-pb-start:active,
+.ctl-pb-stop:active {
+  transform: translateY(1px);
+}
+.ctl-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  background: var(--card);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ctl-toggle[aria-pressed='true'] {
+  background: #0d3a2f;
+  border-color: #0c7550;
+  color: #ffffff;
+}
+.ctl-toggle small {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.12);
+}
+.ctl-toggle[aria-pressed='true'] small {
+  background: #19c37d;
+  color: #0b241c;
+}
+.el-ladder-box {
+  padding: 10px 14px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.el-ladder-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #2b3842;
+}
+.el-lamps {
+  display: inline-flex;
+  gap: 6px;
+}
+.el-lamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #e5e8e6;
+  color: #4f5c63;
+}
+.el-lamp.on {
+  background: #19c37d;
+  color: #08291d;
+}
+.el-lamp.trip {
+  background: #e5432d;
+  color: #ffffff;
+}
+.el-ladder {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+}
+
 .ws-safety {
   grid-area: safe;
   padding: 6px 16px;

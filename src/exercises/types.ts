@@ -1,9 +1,9 @@
 import { tr } from '../i18n';
 import type { Finding, Step } from '../sim/check';
 import { P_TRIP, type Fault } from '../sim/sim';
-import { BAR, type Comp, type Hose, type Load, type PortRef } from '../sim/types';
+import { BAR, type Comp, type ElectroConfig, type Hose, type Load, type PortRef } from '../sim/types';
 
-export type UnitId = 'A' | 'B' | 'C' | 'D' | 'E';
+export type UnitId = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 export type RigKind = 'unit' | 'lift' | 'slide' | 'ram' | 'clampDrill';
 
 /** 分步引導要看的東西 */
@@ -55,6 +55,8 @@ export interface Exercise {
   levers: Record<string, Lever>;
   /** 可以調的元件 */
   knobs: string[];
+  /** 電氣油壓控制面板設定（若有） */
+  electro?: ElectroConfig;
   /** 自動檢查的腳本；每次檢查都重新產生 */
   steps: () => Step[];
   solution: { hoses: Hose[]; settings: Record<string, number> };

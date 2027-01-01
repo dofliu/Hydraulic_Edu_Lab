@@ -9,6 +9,7 @@ import './stage.css';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Bench } from '../../src/bench/Bench';
+import { LadderDiagram } from '../../src/components/LadderPanel';
 import { exerciseById } from '../../src/exercises';
 import { circuitFor, settingOf } from '../../src/exercises/run';
 import { BASE_H, BASE_W, drawFaces, drawTags } from '../../src/iso/paint';
@@ -90,6 +91,7 @@ function createDriver(spec: ShortSpec) {
       const cue = spec.cues[i];
       if (cue.at <= simT + 1e-6) {
         if (cue.set) for (const [k, v] of Object.entries(cue.set)) sim.set(k, v);
+        if (cue.input) for (const [k, v] of Object.entries(cue.input)) sim.setInput(k, v);
         if (cue.cmd) for (const [k, v] of Object.entries(cue.cmd)) sim.setCmd(k, v);
         if (cue.pump !== undefined) sim.setPump(cue.pump);
         if (cue.badge) badge = cue.badge;
@@ -184,6 +186,9 @@ const Stage: React.FC = () => {
     bar2B: cy2 && sim.has(`${cy2}.B`) ? sim.bar(`${cy2}.B`) : undefined,
     accOil: sim.has('ACC') ? sim.accOil('ACC') : undefined,
     accBar: sim.has('ACC') ? sim.accBar('ACC') : undefined,
+    ls2Hit: ex.electro ? sim.lsHit(ex.electro.ls2Id ?? 'LS2') : undefined,
+    coilOn: ex.electro ? sim.coilOn() : undefined,
+    relayOn: ex.electro ? sim.relayOn() : undefined,
     relief: sim.lpm('RV'),
     load: cy ? Math.abs(ex.loads[cy]?.force ?? 0) : 0,
     fault: Boolean(sim.fault),
@@ -246,7 +251,7 @@ const Stage: React.FC = () => {
               <div className="sh-card">
                 <div className="sh-card-head">
                   <span className="sh-chip">⚡ Live Physics Preview</span>
-                  <span className="sh-chip warn">{pBar.toFixed(0)} bar · {heatKw.toFixed(1)} kW Relief</span>
+                  <span className="sh-chip warn">{Math.max(0, pBar).toFixed(0)} bar · {heatKw.toFixed(1)} kW Relief</span>
                 </div>
                 <SyncRigCanvas state={rigState} height={520} />
               </div>
@@ -270,6 +275,7 @@ const Stage: React.FC = () => {
                   frame={frame}
                   settingOf={(cid) => settingOf(ex, ex.solution, cid)}
                   focus={spec.highlightPorts}
+                  electro={ex.electro}
                   onConnect={() => {}}
                   onRemove={() => {}}
                 />
@@ -279,30 +285,57 @@ const Stage: React.FC = () => {
 
           {activeCh === 2 && (
             <>
-              <div className="sh-card" style={{ padding: '14px 16px' }}>
-                <div className="sh-card-head" style={{ marginBottom: 8 }}>
-                  <span className="sh-chip">Hydraulic Circuit (Pressure-Colored)</span>
-                  <span className={`sh-chip ${t >= spec.simMidAt ? 'warn' : 'hot'}`}>{badge}</span>
+              <div className="sh-card" style={{ padding: '12px 16px', flexShrink: 0 }}>
+                <div className="sh-card-head" style={{ marginBottom: 6 }}>
+                  <span className="sh-chip">{ex.electro ? 'Hydraulic Circuit' : 'Hydraulic Circuit (Pressure-Colored)'}</span>
+                  <span className={`sh-chip ${t >= spec.simMidAt ? 'warn' : 'hot'}`} style={{ whiteSpace: 'nowrap' }}>{badge}</span>
                 </div>
-                <div className="sh-bench-wrap" style={{ height: 420 }}>
-                  <Bench
-                    size={ex.size}
-                    comps={ex.comps}
-                    loads={ex.loads}
-                    fixed={ex.fixed}
-                    hoses={ex.solution.hoses}
-                    sim={sim}
-                    frame={frame}
-                    settingOf={(cid) => settingOf(ex, ex.solution, cid)}
-                    focus={[]}
-                    onConnect={() => {}}
-                    onRemove={() => {}}
-                  />
+                <div className="sh-bench-wrap" style={{ height: ex.electro ? 295 : 420 }}>
+                  <div style={{ height: '100%', aspectRatio: `${ex.size[0]} / ${ex.size[1]}`, maxWidth: '100%', display: 'flex', justifyContent: 'center' }}>
+                    <Bench
+                      size={ex.size}
+                      comps={ex.comps}
+                      loads={ex.loads}
+                      fixed={ex.fixed}
+                      hoses={ex.solution.hoses}
+                      sim={sim}
+                      frame={frame}
+                      settingOf={(cid) => settingOf(ex, ex.solution, cid)}
+                      focus={[]}
+                      electro={ex.electro}
+                      onConnect={() => {}}
+                      onRemove={() => {}}
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="sh-card" style={{ padding: '12px 16px' }}>
-                <SyncRigCanvas state={rigState} height={350} />
+              {ex.electro && (
+                <div className="sh-card" style={{ padding: '10px 16px', flexShrink: 0 }}>
+                  <div className="sh-card-head" style={{ marginBottom: 6 }}>
+                    <span className="sh-chip">24V DC Ladder Logic</span>
+                    <span className={`sh-chip ${sim.coilOn() ? '' : 'warn'}`} style={{ whiteSpace: 'nowrap' }}>
+                      K1: {sim.relayOn() ? 'ON' : 'OFF'} · {ex.electro.coil}: {sim.coilOn() ? 'ON' : 'OFF'} · LS2: {sim.lsHit('LS2') ? 'TRIP' : 'CLR'}
+                    </span>
+                  </div>
+                  <div style={{ width: '100%', maxWidth: 500, margin: '0 auto', lineHeight: 0 }}>
+                    <LadderDiagram
+                      dark
+                      pb0={sim.input('PB0')}
+                      pb1={sim.input('PB1')}
+                      k1={sim.relayOn()}
+                      y1={sim.coilOn()}
+                      ls2Hit={sim.lsHit(ex.electro.ls2Id ?? 'LS2')}
+                      latchWired={(sim.settings['K1'] ?? 0) > 0.5}
+                      ls2Wired={(sim.settings['LS2'] ?? 0) > 0.5}
+                      coil={ex.electro.coil}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="sh-card" style={{ padding: '10px 16px', flexShrink: 0 }}>
+                <SyncRigCanvas state={rigState} height={ex.electro ? 245 : 350} />
               </div>
 
               <div className="sh-kpi-row">
@@ -351,6 +384,30 @@ const Stage: React.FC = () => {
                       <span className="sh-kpi-val">
                         {((sim.has('ACC') ? sim.accOil('ACC') : 0) * 1000).toFixed(0)}
                         <small>mL</small>
+                      </span>
+                    </div>
+                  </>
+                ) : ex.rig.variant === 'electro' ? (
+                  <>
+                    <div className={`sh-kpi ${pBar < 38 ? 'good' : 'hot'}`}>
+                      <span className="sh-kpi-label">System Pressure</span>
+                      <span className="sh-kpi-val">
+                        {pBar.toFixed(1)}
+                        <small>bar</small>
+                      </span>
+                    </div>
+                    <div className={`sh-kpi ${sim.lsHit('LS2') ? 'hot' : 'good'}`}>
+                      <span className="sh-kpi-label">Stroke Position</span>
+                      <span className="sh-kpi-val">
+                        {(cy ? sim.mm(cy) : 0).toFixed(0)}
+                        <small>mm</small>
+                      </span>
+                    </div>
+                    <div className={`sh-kpi ${heatKw < 0.05 ? 'good' : 'hot'}`}>
+                      <span className="sh-kpi-label">Relief Heat</span>
+                      <span className="sh-kpi-val">
+                        {heatKw.toFixed(2)}
+                        <small>kW</small>
                       </span>
                     </div>
                   </>

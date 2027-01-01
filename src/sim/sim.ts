@@ -7,7 +7,7 @@
  *
  * 這是教學用的簡化模型：不算油溫、管路慣性與閥的動態細節，數值只用來說明原理。
  */
-import { BAR, LPM, PORTS, ref, type Centre, type Circuit, type Comp, type Hose, type Load, type PortRef } from './types';
+import { BAR, LPM, PORTS, ref, type Centre, type Circuit, type Comp, type ElectroConfig, type Hose, type Load, type PortRef } from './types';
 
 /** 計算的時間間隔（秒） */
 export const H = 1e-4;
@@ -84,6 +84,11 @@ export class Sim {
   pumpOn = false;
   fault: Fault | null = null;
   readonly settings: Record<string, number>;
+  readonly electro?: ElectroConfig;
+  private inputs: Record<string, boolean> = {};
+  private pulseLeft: Record<string, number> = {};
+  private k1 = false;
+  private lsState: Record<string, boolean> = {};
   private readonly els: El[] = [];
   private readonly byId = new Map<string, El>();
   /** 油口 → 節點 */
@@ -107,6 +112,7 @@ export class Sim {
   constructor(circuit: Circuit, carry?: Sim) {
     this.hoses = circuit.hoses;
     this.settings = { ...circuit.settings };
+    this.electro = circuit.electro;
     // 油口編號，再把油管兩端併成同一個節點
     const parent: number[] = [];
     const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
@@ -232,6 +238,53 @@ export class Sim {
   set(id: string, value: number) {
     this.settings[id] = value;
   }
+  /** 設定電氣輸入接點狀態（例如 PB1 啟動按鈕、PB0 停止按鈕） */
+  setInput(id: string, on: boolean) {
+    this.inputs[id] = on;
+    if (!on) delete this.pulseLeft[id];
+  }
+  /** 模擬操作人員短按按鈕 sec 秒後放開 */
+  pulseInput(id: string, sec = 0.35) {
+    this.inputs[id] = true;
+    this.pulseLeft[id] = sec;
+  }
+  input(id: string): boolean {
+    return Boolean(this.inputs[id]);
+  }
+  relayOn(): boolean {
+    return this.k1;
+  }
+  coilOn(): boolean {
+    return this.electro ? this.cmd(this.electro.valve) > 0 : false;
+  }
+  lsHit(id = 'LS2'): boolean {
+    return Boolean(this.lsState[id]);
+  }
+  private evalElectro(h: number) {
+    const e = this.electro;
+    if (!e) return;
+    for (const [k, rem] of Object.entries(this.pulseLeft)) {
+      const next = rem - h;
+      if (next <= 0) {
+        delete this.pulseLeft[k];
+        this.inputs[k] = false;
+      } else {
+        this.pulseLeft[k] = next;
+      }
+    }
+    const lsId = e.ls2Id ?? 'LS2';
+    const xMm = (this.byId.get(e.cyl)?.x ?? 0) * 1000;
+    const hit = xMm >= e.ls2At;
+    this.lsState[lsId] = hit;
+    const pb1 = Boolean(this.inputs['PB1']);
+    const pb0 = Boolean(this.inputs['PB0']); // true = 按下（NC 接點斷開）
+    const latch = (this.settings['K1'] ?? (e.defaultLatch ? 1 : 0)) > 0.5;
+    const ls2Wired = (this.settings['LS2'] ?? (e.defaultLs2 ? 1 : 0)) > 0.5;
+    // 24V DC 階梯圖：K1 = !PB0 && (PB1 || (latch && K1)) && (!ls2Wired || !hit) && !fault
+    const nextK1 = !pb0 && (pb1 || (latch && this.k1)) && (!ls2Wired || !hit) && !this.fault;
+    this.k1 = nextK1;
+    this.setCmd(e.valve, nextK1 ? 1 : 0);
+  }
   private setting(c: Comp): number {
     return this.settings[c.id] ?? c.set ?? (c.kind === 'accumulator' ? 0 : c.kind === 'relief' || c.kind === 'counterbalance' ? 50 : 100);
   }
@@ -274,6 +327,7 @@ export class Sim {
 
   private sub(h: number) {
     const { p, Q, G } = this;
+    this.evalElectro(h);
     Q.fill(0);
     G.fill(0);
     for (const el of this.els) this.eval(el, h);
@@ -439,6 +493,7 @@ export class Sim {
       case 'dcv32':
       case 'dcv42':
       case 'dcv43':
+      case 'sol42':
         this.valve(el, h);
         break;
       case 'cyl':
@@ -657,7 +712,8 @@ export class Sim {
           break;
         }
         case 'dcv42':
-        case 'dcv43': {
+        case 'dcv43':
+        case 'sol42': {
           const size = K_DCV * (c.size ?? 1);
           const pos = size * clamp((el.s - 0.25) / 0.6, 0, 1);
           const neg = size * clamp((-el.s - 0.25) / 0.6, 0, 1);
@@ -690,9 +746,16 @@ export class Sim {
 }
 
 /** 由實習台上的元件、油管與設定組成一個迴路 */
-export const circuitOf = (comps: Comp[], hoses: Hose[], settings: Record<string, number>, loads: Record<string, Load> = {}): Circuit => ({
+export const circuitOf = (
+  comps: Comp[],
+  hoses: Hose[],
+  settings: Record<string, number>,
+  loads: Record<string, Load> = {},
+  electro?: ElectroConfig
+): Circuit => ({
   comps,
   hoses,
   settings,
   loads,
+  electro,
 });

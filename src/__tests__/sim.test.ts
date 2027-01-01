@@ -571,6 +571,72 @@ describe('蓄壓器：充油保壓、緊急動力與手動洩壓', () => {
   });
 });
 
+describe('電氣油壓：電磁閥、自保持與極限開關', () => {
+  const V1: Comp = { ...at, id: 'V1', kind: 'sol42' };
+  const electro = { valve: 'V1', coil: 'Y1', cyl: 'CY', ls2Id: 'LS2', ls2At: 198, defaultLatch: false, defaultLs2: false };
+  const hoses = [...base, ...hose('PU.P-V1.P', 'V1.T-PU.T', 'V1.A-CY.A', 'V1.B-CY.B')];
+  const makeSim = (settings: Record<string, number>) =>
+    new Sim({ comps: [PU, RV, G1, V1, CY], hoses, settings: { RV: 50, ...settings }, loads: { CY: { force: 0, friction: 800 } }, electro });
+
+  it('未啟用 K1 自保持：短按 PB1 放開後立刻彈簧復歸', () => {
+    const sim = makeSim({ K1: 0, LS2: 1 });
+    sim.setPump(true);
+    sim.setInput('PB1', true);
+    sim.step(0.3);
+    expect(sim.coilOn()).toBe(true);
+    expect(sim.mm('CY')).toBeGreaterThan(10);
+    sim.setInput('PB1', false);
+    sim.step(0.8);
+    expect(sim.relayOn()).toBe(false);
+    expect(sim.coilOn()).toBe(false);
+    expect(sim.mm('CY')).toBeLessThan(2);
+  });
+
+  it('啟用 K1 自保持但未接 LS2：頂死在 200 mm 且溢流發熱', () => {
+    const sim = makeSim({ K1: 1, LS2: 0 });
+    sim.setPump(true);
+    sim.pulseInput('PB1', 0.3);
+    sim.step(3.0);
+    expect(sim.lsHit('LS2')).toBe(true);
+    expect(sim.relayOn()).toBe(true);
+    expect(sim.mm('CY')).toBeGreaterThan(199);
+    expect(sim.bar('PU.P')).toBeGreaterThan(48);
+    expect(sim.heatKw()).toBeGreaterThan(0.3);
+  });
+
+  it('K1 自保持 + LS2 串聯：短按一次自動伸到底並退回原點', () => {
+    const sim = makeSim({ K1: 1, LS2: 1 });
+    sim.setPump(true);
+    sim.pulseInput('PB1', 0.3);
+    sim.step(1.2);
+    expect(sim.relayOn()).toBe(true);
+    expect(sim.mm('CY')).toBeGreaterThan(70);
+    // 觸及 LS2 後自動斷開並退回
+    sim.step(1.6);
+    expect(sim.relayOn()).toBe(false);
+    expect(sim.mmps('CY')).toBeLessThan(-80);
+    sim.step(2.2);
+    expect(sim.mm('CY')).toBeLessThan(2);
+    expect(sim.coilOn()).toBe(false);
+  });
+
+  it('行程中途按下 PB0（常閉停止按鈕）立即切斷並退回', () => {
+    const sim = makeSim({ K1: 1, LS2: 1 });
+    sim.setPump(true);
+    sim.pulseInput('PB1', 0.3);
+    sim.step(1.0);
+    expect(sim.relayOn()).toBe(true);
+    expect(sim.mm('CY')).toBeGreaterThan(50);
+    sim.pulseInput('PB0', 0.25);
+    sim.step(0.1);
+    expect(sim.relayOn()).toBe(false);
+    expect(sim.coilOn()).toBe(false);
+    sim.step(1.5);
+    expect(sim.mm('CY')).toBeLessThan(2);
+    expect(sim.relayOn()).toBe(false);
+  });
+});
+
 describe('油管流量', () => {
   it('兩端各只有一條管時，管裡的流量就是泵送出的流量', () => {
     const sim = build([PU, RV, G1], base);

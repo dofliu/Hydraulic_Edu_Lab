@@ -51,6 +51,27 @@ export function statusOf(ex: Exercise, sim: Sim): Verdict {
     }
   }
 
+  if (ex.rig.variant === 'electro') {
+    const coilOn = sim.coilOn();
+    const hit = sim.lsHit('LS2');
+    const ls2Wired = (sim.settings['LS2'] ?? 0) > 0.5;
+    if (!sim.pumpOn) return ['off', tr('泵停著。接好油管後按「啟動」。')];
+    if (hit && !ls2Wired && coilOn) {
+      return ['warn', tr('已壓觸 LS2（{0} mm）但未串聯至 K1 迴路！線圈持續通電頂死，溢流閥發熱 {1} kW', n0(x), sim.heatKw().toFixed(2))];
+    }
+    if (Math.abs(v) > 2) {
+      return [
+        'on',
+        v > 0
+          ? tr('K1 自保持／Y1 通電：缸伸出中（{0} mm/s，{1} bar）', n0(Math.abs(v)), n0(sim.bar(`${cy}.A`)))
+          : tr('Y1 斷電彈簧復歸：缸自動退回中（{0} mm/s）', n0(Math.abs(v))),
+      ];
+    }
+    if (x <= 1 && !coilOn) {
+      return ['on', tr('原點待命：K1／Y1 斷電，按下「PB1 啟動」送出電氣訊號')];
+    }
+  }
+
   if (ex.rig.variant === 'reducing') {
     const p1 = sim.bar(`${cy}.A`);
     if (!sim.pumpOn) return ['off', tr('泵停著。接好油管後按「啟動」。')];

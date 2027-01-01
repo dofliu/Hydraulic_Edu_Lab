@@ -41,7 +41,7 @@
   - Shorts 影片：`shorts/E-04-accumulator.mp4`
 
 ### F 電氣油壓（Electro-Hydraulics）
-- [ ] **F-01 電磁閥與極限開關（Solenoid Valve & Limit Switch）**
+- [x] **F-01 電磁閥與極限開關（Solenoid Valve & Limit Switch）**
   - 觀念：以按鈕與線圈取代手把，結合繼電器自保持（Latching）與終點極限開關自動停止／復歸。
   - 引擎／畫面：新增單／雙電磁方向閥控制與簡易按鈕／極限開關互動面板。
   - Shorts 影片：`shorts/F-01-solenoid-limit-switch.mp4`
@@ -112,4 +112,5 @@
 | 2027-01-01 12:42 | a7eb4bd | E-02 順序閥：先夾緊再加工（新增 sequence 元件／外洩口／雙缸 clampDrill 機台／5 種典型錯誤與雙語） | `shorts/E-02-sequence-valve.mp4`（英文版，1080×1920, 30s, 2.6 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 137/137、i18n 572 句全通過、smoke 217/217、ffprobe + 6 影格確認（夾緊缸 35 bar 啟動加工缸） | E-03 減壓閥（一個泵兩種壓力） |
 | 2027-01-01 16:42 | b046349 | E-03 減壓閥：一個泵兩種壓力（新增 reducing 元件／出口先導／外洩口／雙壓錶顯示／5 種典型錯誤與雙語） | `shorts/E-03-pressure-reducing.mp4`（英文版，1080×1920, 30s, 3.2 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 149/149、i18n 627 句全通過、smoke 224/224、ffprobe + 6 影格確認（主系統 60 bar、夾緊支路穩壓 25 bar） | E-04 蓄壓器（保壓與緊急動力） |
 | 2027-01-01 20:53 | HEAD | E-04 蓄壓器：保壓與緊急動力（新增 accumulator 充氣囊式模型／波義耳定律／手動洩壓閥／停泵逆流洩漏與單向閥隔離／2.5D 液位與壓力顯示／5 種典型錯誤與雙語） | `shorts/E-04-accumulator.mp4`（英文版，1080×1920, 30s, 3.4 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 162/162、i18n 706 句全通過、smoke 240/240、ffprobe + 6 影格確認（50 bar 蓄壓充壓、停泵 1500 N 緊急行程 100 mm、洩壓 0 bar LOTO 安全） | F-01 電磁閥與極限開關（電氣油壓控制） |
+| 2027-01-02 04:13 | HEAD | F-01 電磁閥與極限開關（新增 sol42 單電磁閥 ISO 符號／24V DC 階梯圖模擬引擎與即時 LadderDiagram 元件／PB1·PB0 按鈕／K1 自保持／LS2 常閉極限開關標記與 2.5D 機台指示／6 種典型錯誤與雙語） | `shorts/F-01-solenoid-limit-switch.mp4`（英文版，1080×1920, 30s, 2.87 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 176/176、i18n 779 句全通過、桌機/手機 0px 溢出與零中文殘留確認、PyAV 驗證 + 6 影格目視確認（23.9 bar LS2 自動退回、旁通 50.7 bar／0.33 kW 溢流頂死）＋GitHub Actions 建置部署 | F-02 單一循環與連續往復（雙電磁閥與 LS1／LS2） |
 
