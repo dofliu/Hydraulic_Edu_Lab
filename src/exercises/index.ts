@@ -1763,7 +1763,7 @@ const F01: Exercise = {
     defaultLatch: false,
     defaultLs2: false,
   },
-  steps: () => [
+  steps: (): Step[] => [
     {
       name: tr('未按按鈕（彈簧復歸）：缸保持在原點'),
       act: { pump: true, input: { PB1: false, PB0: false } },
@@ -1784,13 +1784,13 @@ const F01: Exercise = {
     },
     {
       name: tr('短按 PB1（0.3 s）後放開：測試 K1 自保持'),
-      act: { input: { PB1: true } },
+      act: { input: { PB1: true, PB0: false } },
       run: 0.3,
       expect: (m) => [need(!m.fault, tr('啟動瞬間壓力正常'), tr('系統超壓跳脫'))],
     },
     {
       name: tr('放開 PB1：確認 K1 鎖住並持續前進'),
-      act: { input: { PB1: false } },
+      act: { input: { PB1: false, PB0: false } },
       run: 0.9,
       expect: (m) => {
         const c = m.cyl('CY');
@@ -1849,7 +1849,7 @@ const F01: Exercise = {
     },
     {
       name: tr('中途停止測試（PB0 常閉）：觸發立即斷電復歸'),
-      act: { input: { PB1: true } },
+      act: { input: { PB1: true, PB0: false } },
       run: 0.3,
       expect: (m) => [need(m.sim.relayOn(), tr('再次啟動成功（K1 通電）'), tr('再次按下 PB1 後 K1 未能吸合'))],
     },
@@ -1861,7 +1861,7 @@ const F01: Exercise = {
     },
     {
       name: tr('放開 PB0：確認保持停機並回到原點'),
-      act: { input: { PB0: false } },
+      act: { input: { PB1: false, PB0: false } },
       run: 1.5,
       expect: (m) => [
         need(
