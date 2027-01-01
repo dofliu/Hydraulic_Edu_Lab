@@ -388,6 +388,93 @@
   font-family: var(--mono);
   font-weight: 700;
 }
+.ctl-electro-btns,
+.ctl-electro-row,
+.ctl-lamps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ctl-start {
+  border-color: #0c7550;
+}
+.ctl-start[aria-pressed='true'] {
+  background: #0c7550;
+  border-color: #0c7550;
+  color: #ffffff;
+}
+.ctl-stop {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 52px;
+  padding: 4px 14px;
+  border: 1.5px solid #b3301a;
+  border-radius: 12px;
+  background: var(--card);
+  color: #8f2412;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.ctl-stop small {
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+.ctl-stop[aria-pressed='true'] {
+  background: #b3301a;
+  color: #ffffff;
+}
+.ctl-toggle {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1.5px solid #7d8990;
+  border-radius: 10px;
+  background: var(--card);
+  color: #2f3b42;
+  font-size: 13px;
+  font-weight: 700;
+}
+.ctl-toggle.on {
+  border-color: #0c7550;
+  background: #e2f6ee;
+  color: #09593c;
+}
+.ctl-lamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #d5dad7;
+  color: #465259;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+.ctl-lamp::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #7c8991;
+}
+.ctl-lamp.on {
+  background: #c8f2e2;
+  color: #09593c;
+}
+.ctl-lamp.on::before {
+  background: #0f9d6b;
+}
+.ctl-lamp.on.amber {
+  background: #fff0bf;
+  color: #6b4900;
+}
+.ctl-lamp.on.amber::before {
+  background: #d9930d;
+}
 
 /* ----- 機台 ----- */
 .ws-rig {

@@ -7,7 +7,7 @@
  *
  * 這是教學用的簡化模型：不算油溫、管路慣性與閥的動態細節，數值只用來說明原理。
  */
-import { BAR, LPM, PORTS, ref, type Centre, type Circuit, type Comp, type Hose, type Load, type PortRef } from './types';
+import { BAR, LPM, PORTS, ref, type Centre, type Circuit, type Comp, type ElectroConfig, type ElectroState, type Hose, type Load, type PortRef } from './types';
 
 /** 計算的時間間隔（秒） */
 export const H = 1e-4;
@@ -84,6 +84,13 @@ export class Sim {
   pumpOn = false;
   fault: Fault | null = null;
   readonly settings: Record<string, number>;
+  readonly electro?: ElectroConfig;
+  private btnStart = false;
+  private btnStop = false;
+  private k1 = false;
+  private y1 = false;
+  private ls1 = true;
+  private ls2 = false;
   private readonly els: El[] = [];
   private readonly byId = new Map<string, El>();
   /** 油口 → 節點 */
@@ -107,6 +114,7 @@ export class Sim {
   constructor(circuit: Circuit, carry?: Sim) {
     this.hoses = circuit.hoses;
     this.settings = { ...circuit.settings };
+    this.electro = circuit.electro;
     // 油口編號，再把油管兩端併成同一個節點
     const parent: number[] = [];
     const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
@@ -173,7 +181,17 @@ export class Sim {
     }
     this.planHoses();
     this.settle();
-    if (carry) this.t = carry.t;
+    if (carry) {
+      this.t = carry.t;
+      if (this.electro && carry.electro && carry.electro.valve === this.electro.valve) {
+        this.btnStart = carry.btnStart;
+        this.btnStop = carry.btnStop;
+        this.k1 = carry.k1;
+        this.y1 = carry.y1;
+        this.ls1 = carry.ls1;
+        this.ls2 = carry.ls2;
+      }
+    }
   }
 
   /** 開始之前先讓壓力站穩：吊著或頂著負載的缸，油室裡本來就有壓力。位置不動，只留下壓力。 */
@@ -221,12 +239,26 @@ export class Sim {
     if (on && this.fault) return;
     this.pumpOn = on;
   }
-  /** 方向閥手把：4/3 閥是 -1、0、1；彈簧復歸的閥是 0（放開）或 1（扳住） */
+  /** 方向閥手把：4/3 閥是 -1、0、1；彈簧復歸的閥是 0（放開）或 1（扳住）；電氣控制按鈕為 S1（啟動）、S0（停止） */
   setCmd(id: string, pos: number) {
+    if (this.electro) {
+      if (id === 'S1') {
+        this.btnStart = pos > 0;
+        return;
+      }
+      if (id === 'S0') {
+        this.btnStop = pos > 0;
+        return;
+      }
+    }
     const el = this.byId.get(id);
     if (el) el.cmd = pos;
   }
   cmd(id: string): number {
+    if (this.electro) {
+      if (id === 'S1') return this.btnStart ? 1 : 0;
+      if (id === 'S0') return this.btnStop ? 1 : 0;
+    }
     return this.byId.get(id)?.cmd ?? 0;
   }
   set(id: string, value: number) {
@@ -272,10 +304,33 @@ export class Sim {
     return this.p[a] - this.p[b] > crack ? this.linear(g, a, b, crack) : 0;
   }
 
+  private evalElectro() {
+    const ec = this.electro;
+    if (!ec) return;
+    const cylEl = this.byId.get(ec.cyl);
+    const vEl = this.byId.get(ec.valve);
+    if (!cylEl || !vEl) return;
+    const mm = cylEl.x * 1000;
+    const strokeMm = cylEl.L * 1000;
+    const ls1At = ec.ls1At ?? 2;
+    const ls2At = ec.ls2At ?? strokeMm - 2;
+    this.ls1 = mm <= ls1At;
+    this.ls2 = mm >= ls2At;
+    const hasLatch = (this.settings[ec.latchKey] ?? 0) > 0;
+    const hasLimit = (this.settings[ec.limitKey] ?? 0) > 0;
+    const startPath = this.btnStart || (hasLatch && this.k1);
+    const stopClosed = !this.btnStop;
+    const limitClosed = !(hasLimit && this.ls2);
+    this.k1 = startPath && stopClosed && limitClosed && !this.fault;
+    this.y1 = this.k1;
+    vEl.cmd = this.y1 ? 1 : 0;
+  }
+
   private sub(h: number) {
     const { p, Q, G } = this;
     Q.fill(0);
     G.fill(0);
+    this.evalElectro();
     for (const el of this.els) this.eval(el, h);
     for (let i = 0; i < this.nNodes; i++) {
       if (this.fixed[i]) {
@@ -439,6 +494,7 @@ export class Sim {
       case 'dcv32':
       case 'dcv42':
       case 'dcv43':
+      case 'sol42':
         this.valve(el, h);
         break;
       case 'cyl':
@@ -569,6 +625,22 @@ export class Sim {
     const Vgas = Math.max(0.05 * V0, V0 - el.x);
     return (p0 * (V0 / Vgas)) / BAR;
   }
+  /** 24V DC 電氣油壓控制狀態 */
+  electroState(): ElectroState | null {
+    const ec = this.electro;
+    if (!ec) return null;
+    return {
+      s1: this.btnStart,
+      s0: this.btnStop,
+      k1: this.k1,
+      y1: this.y1,
+      ls1: this.ls1,
+      ls2: this.ls2,
+      hasLatch: (this.settings[ec.latchKey] ?? 0) > 0,
+      hasLimit: (this.settings[ec.limitKey] ?? 0) > 0,
+      cyl: ec.cyl,
+    };
+  }
   /** 節點編號與各節點的壓力（Pa），給量測用 */
   nodeOf(r: PortRef): number {
     return this.node.get(r) ?? -1;
@@ -657,7 +729,8 @@ export class Sim {
           break;
         }
         case 'dcv42':
-        case 'dcv43': {
+        case 'dcv43':
+        case 'sol42': {
           const size = K_DCV * (c.size ?? 1);
           const pos = size * clamp((el.s - 0.25) / 0.6, 0, 1);
           const neg = size * clamp((-el.s - 0.25) / 0.6, 0, 1);

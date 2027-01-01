@@ -32,6 +32,8 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
   const [confirm, setConfirm] = useState<'' | 'solution' | 'clear'>('');
   const frameNo = useRef(0);
   const trend = useRef<Sample[]>([]);
+  const pulseTimer = useRef<number | null>(null);
+  const pressAt = useRef(0);
 
   // 油管一改，迴路就重新組一次；缸的位置和手把留在原處
   const before = useRef<Sim | null>(null);
@@ -47,6 +49,10 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
 
   useEffect(() => {
     for (const id of ex.knobs) sim.set(id, settingOf(ex, work, id));
+    if (ex.electro) {
+      sim.set(ex.electro.latchKey, work.settings[ex.electro.latchKey] ?? 0);
+      sim.set(ex.electro.limitKey, work.settings[ex.electro.limitKey] ?? 0);
+    }
   }, [sim, ex, work]);
   useEffect(() => {
     sim.setPump(pump);
@@ -57,6 +63,11 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
     const id = window.setTimeout(() => setToast(''), 4200);
     return () => window.clearTimeout(id);
   }, [toast]);
+  useEffect(() => {
+    return () => {
+      if (pulseTimer.current !== null) window.clearTimeout(pulseTimer.current);
+    };
+  }, []);
 
   // 模擬跟著真實時間走
   useEffect(() => {
@@ -122,6 +133,7 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
 
   const rigState = (): RigState => {
     const s = simRef.current;
+    const elState = s.electroState();
     return {
       kind: ex.rig.kind,
       variant: ex.rig.variant,
@@ -140,6 +152,10 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
       barB: cy && s.has(`${cy}.B`) ? s.bar(`${cy}.B`) : 0,
       accOil: s.has('ACC.P') ? s.accOil('ACC') : undefined,
       accBar: s.has('ACC.P') ? s.accBar('ACC') : undefined,
+      ls1: elState?.ls1,
+      ls2: elState?.ls2,
+      k1: elState?.k1,
+      y1: elState?.y1,
       relief: s.lpm('RV'),
       load: cy ? Math.abs(ex.loads[cy]?.force ?? 0) : 0,
       fault: Boolean(s.fault),
@@ -153,9 +169,39 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
     const [lo, hi] = comp(id).range ?? [0, 100];
     change({ ...work, settings: { ...work.settings, [id]: Math.max(lo, Math.min(hi, Math.round(value))) } }, false);
   };
+  const setToggle = (key: string, on: boolean) => {
+    change({ ...work, settings: { ...work.settings, [key]: on ? 1 : 0 } }, false);
+  };
   const lever = (id: string, pos: number) => {
     sim.setCmd(id, pos);
     setFrame((frameNo.current += 1));
+  };
+  const pressElectro = (btn: 'S1' | 'S0') => {
+    if (pulseTimer.current !== null) {
+      window.clearTimeout(pulseTimer.current);
+      pulseTimer.current = null;
+    }
+    pressAt.current = performance.now();
+    sim.setCmd(btn, 1);
+    setFrame((frameNo.current += 1));
+  };
+  const releaseElectro = (btn: 'S1' | 'S0') => {
+    const elapsed = performance.now() - pressAt.current;
+    const wait = Math.max(0, 260 - elapsed);
+    if (wait === 0) {
+      sim.setCmd(btn, 0);
+      setFrame((frameNo.current += 1));
+    } else {
+      pulseTimer.current = window.setTimeout(() => {
+        simRef.current.setCmd(btn, 0);
+        setFrame((frameNo.current += 1));
+        pulseTimer.current = null;
+      }, wait);
+    }
+  };
+  const pulseElectro = (btn: 'S1' | 'S0') => {
+    pressElectro(btn);
+    releaseElectro(btn);
   };
   const lang = otherLang();
   const theme = RIG_THEME[ex.rig.kind];
@@ -357,6 +403,86 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
             </div>
           );
         })}
+        {ex.electro && (() => {
+          const ec = ex.electro;
+          const es = sim.electroState();
+          const hasLatch = (work.settings[ec.latchKey] ?? 0) > 0;
+          const hasLimit = (work.settings[ec.limitKey] ?? 0) > 0;
+          return (
+            <>
+              <div className="ctl-group" role="group" aria-label={tr('24V DC 操作按鈕')}>
+                <span className="ctl-name">{tr('24V DC 操作按鈕')}</span>
+                <div className="ctl-electro-btns">
+                  <button
+                    type="button"
+                    className="ctl-hold ctl-start"
+                    aria-pressed={Boolean(es?.s1 || es?.y1)}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      pressElectro('S1');
+                    }}
+                    onPointerUp={() => releaseElectro('S1')}
+                    onPointerLeave={() => {
+                      if (simRef.current.cmd('S1') > 0) releaseElectro('S1');
+                    }}
+                    onClick={(e) => {
+                      if (e.detail === 0) pulseElectro('S1');
+                    }}
+                  >
+                    {tr('START S1')}
+                    <small>{es?.y1 ? tr('Y1 得電') : tr('按一下啟動')}</small>
+                  </button>
+                  <button
+                    type="button"
+                    className="ctl-stop"
+                    aria-pressed={Boolean(es?.s0)}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      pressElectro('S0');
+                    }}
+                    onPointerUp={() => releaseElectro('S0')}
+                    onPointerLeave={() => {
+                      if (simRef.current.cmd('S0') > 0) releaseElectro('S0');
+                    }}
+                    onClick={(e) => {
+                      if (e.detail === 0) pulseElectro('S0');
+                    }}
+                  >
+                    {tr('STOP S0')}
+                    <small>{tr('常閉急停')}</small>
+                  </button>
+                </div>
+              </div>
+              <div className="ctl-group ctl-electro-wire" role="group" aria-label={tr('繼電器接線與狀態')}>
+                <span className="ctl-name">{tr('繼電器接線與狀態')}</span>
+                <div className="ctl-electro-row">
+                  <button
+                    type="button"
+                    className={`ctl-toggle${hasLatch ? ' on' : ''}`}
+                    aria-pressed={hasLatch}
+                    onClick={() => setToggle(ec.latchKey, !hasLatch)}
+                  >
+                    {hasLatch ? tr('K1 自保持：已接') : tr('K1 自保持：未接')}
+                  </button>
+                  <button
+                    type="button"
+                    className={`ctl-toggle${hasLimit ? ' on' : ''}`}
+                    aria-pressed={hasLimit}
+                    onClick={() => setToggle(ec.limitKey, !hasLimit)}
+                  >
+                    {hasLimit ? tr('LS2 復歸：已接') : tr('LS2 復歸：未接')}
+                  </button>
+                </div>
+                <div className="ctl-lamps" aria-live="polite">
+                  <span className={`ctl-lamp${es?.k1 ? ' on' : ''}`}>K1</span>
+                  <span className={`ctl-lamp${es?.y1 ? ' on amber' : ''}`}>Y1</span>
+                  <span className={`ctl-lamp${es?.ls1 ? ' on' : ''}`}>LS1</span>
+                  <span className={`ctl-lamp${es?.ls2 ? ' on' : ''}`}>LS2</span>
+                </div>
+              </div>
+            </>
+          );
+        })()}
         {ex.knobs.map((id) => {
           const c = comp(id);
           const [lo, hi] = c.range ?? [0, 100];

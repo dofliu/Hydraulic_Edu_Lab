@@ -164,6 +164,7 @@ const Stage: React.FC = () => {
   const enter = easeOut(Math.min(1, (t - CHAPTERS[activeCh].start) / 0.45));
 
   const { sim, badge } = driver(t);
+  const elState = sim.electroState();
   const cy = ex.rig.cyl;
   const cy2 = ex.rig.cyl2;
   const rigState: RigState = {
@@ -184,6 +185,10 @@ const Stage: React.FC = () => {
     bar2B: cy2 && sim.has(`${cy2}.B`) ? sim.bar(`${cy2}.B`) : undefined,
     accOil: sim.has('ACC') ? sim.accOil('ACC') : undefined,
     accBar: sim.has('ACC') ? sim.accBar('ACC') : undefined,
+    ls1: elState?.ls1,
+    ls2: elState?.ls2,
+    k1: elState?.k1,
+    y1: elState?.y1,
     relief: sim.lpm('RV'),
     load: cy ? Math.abs(ex.loads[cy]?.force ?? 0) : 0,
     fault: Boolean(sim.fault),
@@ -302,8 +307,54 @@ const Stage: React.FC = () => {
               </div>
 
               <div className="sh-card" style={{ padding: '12px 16px' }}>
-                <SyncRigCanvas state={rigState} height={350} />
+                <SyncRigCanvas state={rigState} height={elState ? 300 : 350} />
               </div>
+
+              {elState && (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(5, 1fr)',
+                    gap: 10,
+                  }}
+                >
+                  {[
+                    { label: 'START S1', on: elState.s1, tone: '#52e8c8' },
+                    { label: 'K1 LATCH', on: elState.k1, tone: '#52e8c8' },
+                    { label: 'LS1 HOME', on: elState.ls1, tone: '#ffd166' },
+                    { label: 'LS2 END', on: elState.ls2, tone: '#ff8066' },
+                    { label: 'STOP S0', on: elState.s0, tone: '#ff8066' },
+                  ].map((item) => (
+                    <div
+                      key={item.label}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                        padding: '10px 8px',
+                        borderRadius: 14,
+                        background: item.on ? 'rgba(25, 195, 125, 0.16)' : 'rgba(12, 22, 32, 0.9)',
+                        border: `1.5px solid ${item.on ? item.tone : 'rgba(255,255,255,0.14)'}`,
+                        fontFamily: 'var(--mono)',
+                        fontSize: 20,
+                        fontWeight: 700,
+                        color: item.on ? item.tone : '#8ca0b0',
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 11,
+                          height: 11,
+                          borderRadius: '50%',
+                          background: item.on ? item.tone : '#4a5c6b',
+                        }}
+                      />
+                      {item.label}
+                    </div>
+                  ))}
+                </div>
+              )}
 
               <div className="sh-kpi-row">
                 {ex.rig.variant === 'reducing' ? (
@@ -351,6 +402,30 @@ const Stage: React.FC = () => {
                       <span className="sh-kpi-val">
                         {((sim.has('ACC') ? sim.accOil('ACC') : 0) * 1000).toFixed(0)}
                         <small>mL</small>
+                      </span>
+                    </div>
+                  </>
+                ) : ex.rig.variant === 'electro' && elState ? (
+                  <>
+                    <div className={`sh-kpi ${elState.y1 ? 'good' : 'amber'}`}>
+                      <span className="sh-kpi-label">Solenoid Y1</span>
+                      <span className="sh-kpi-val">
+                        {elState.y1 ? 'ON' : 'OFF'}
+                        <small>{elState.k1 ? 'Latch' : 'Spring'}</small>
+                      </span>
+                    </div>
+                    <div className={`sh-kpi ${speed >= 20 ? 'good' : 'amber'}`}>
+                      <span className="sh-kpi-label">Slide Speed</span>
+                      <span className="sh-kpi-val">
+                        {speed.toFixed(0)}
+                        <small>mm/s</small>
+                      </span>
+                    </div>
+                    <div className={`sh-kpi ${elState.ls2 ? 'hot' : elState.ls1 ? 'good' : 'amber'}`}>
+                      <span className="sh-kpi-label">Position</span>
+                      <span className="sh-kpi-val">
+                        {cy ? sim.mm(cy).toFixed(0) : '0'}
+                        <small>mm</small>
                       </span>
                     </div>
                   </>
