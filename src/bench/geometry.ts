@@ -22,6 +22,7 @@ const LOCAL: Record<Kind, Record<string, Local>> = {
   counterbalance: { A: [-44, 0, -1, 0], B: [44, 0, 1, 0], X: [0, 36, 0, 1] },
   sequence: { A: [-44, 0, -1, 0], B: [44, 0, 1, 0], T: [0, 36, 0, 1] },
   reducing: { A: [-44, 0, -1, 0], B: [44, 0, 1, 0], T: [0, 36, 0, 1] },
+  accumulator: { P: [-20, 38, 0, 1], T: [20, 38, 0, 1] },
 };
 
 /** 底板：[左, 上, 寬, 高] */
@@ -43,6 +44,7 @@ export const PLATE: Record<Kind, [number, number, number, number]> = {
   counterbalance: [-44, -36, 88, 72],
   sequence: [-44, -36, 88, 72],
   reducing: [-44, -36, 88, 72],
+  accumulator: [-42, -44, 84, 88],
 };
 
 /** 缸在畫面上的行程長度 */

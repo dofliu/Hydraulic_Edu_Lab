@@ -319,6 +319,55 @@ export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement
         </g>
       );
     }
+    case 'accumulator': {
+      const u = Math.max(0, Math.min(1, live.spool));
+      const pBar = live.bar.P ?? 0;
+      const memY = 12 - u * 28;
+      const bleeding = live.flow < -0.05 || (live.bar.T ?? 0) > 0.5;
+      return (
+        <g>
+          {/* 安全模組底板外框 */}
+          <rect x={-36} y={-38} width={72} height={76} strokeDasharray="9 3 2 3" strokeWidth={1.2} />
+          {/* 蓄壓器主體鋼瓶 (ISO 1219 膠囊形) */}
+          <path
+            d="M-28,-14 C-28,-32 4,-32 4,-14 V4 C4,20 -28,20 -28,4 Z"
+            fill="#FFFFFF"
+            stroke={INK}
+            strokeWidth={1.8}
+          />
+          {/* 存油區域（動態充液高度與壓力顏色） */}
+          {u > 0.02 && (
+            <path
+              d={`M-27,${memY} Q-12,${memY + 5} 3,${memY} V4 C3,19 -27,19 -27,4 Z`}
+              fill={pressureColor(pBar)}
+              fillOpacity={0.5}
+              stroke="none"
+            />
+          )}
+          {/* 氣囊隔膜 (Bladder) */}
+          <path
+            d={`M-28,${memY} Q-12,${memY + 5} 4,${memY}`}
+            fill="none"
+            stroke={INK}
+            strokeWidth={2}
+          />
+          {/* 頂部氮氣充氣閥與 N2 標籤 */}
+          <path d="M-12,-30 V-35 M-16,-35 H-8" stroke={INK} strokeWidth={1.5} />
+          <text x={-12} y={-17} textAnchor="middle" className="bn-sym-text" fontSize={9} fill="#7A8790" fontWeight={600}>
+            N₂
+          </text>
+          {/* P 口主進出油管 */}
+          <path d="M-20,38 V17" stroke={INK} strokeWidth={1.6} />
+          <circle cx={-20} cy={24} r={2} fill={INK} />
+          {/* 手動洩壓閥管路（通往 T 口） */}
+          <path d="M-20,24 H20 V38" stroke={bleeding ? '#2E6FD9' : INK} strokeWidth={bleeding ? 2 : 1.5} />
+          {/* 手動洩壓閥符號 (可調節流閥/截止閥) */}
+          <path d="M15,20 Q20,24 25,20 M15,28 Q20,24 25,28" stroke={INK} strokeWidth={1.4} fill="none" />
+          <path d="M12,29 L28,15" markerEnd="url(#bn-arrow)" stroke={INK} strokeWidth={1.4} />
+          <path d="M20,18 V10 M15,10 H25" stroke={INK} strokeWidth={1.5} />
+        </g>
+      );
+    }
     default:
       return <g />;
   }

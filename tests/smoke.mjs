@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 
 const PORT = 4178;
 const base = `http://localhost:${PORT}/`;
-const IDS = ['A-01', 'A-02', 'B-01', 'B-02', 'B-03', 'C-01', 'C-02', 'C-03', 'C-04', 'C-05', 'D-01', 'E-01', 'E-02', 'E-03'];
+const IDS = ['A-01', 'A-02', 'B-01', 'B-02', 'B-03', 'C-01', 'C-02', 'C-03', 'C-04', 'C-05', 'D-01', 'E-01', 'E-02', 'E-03', 'E-04'];
 
 let server;
 try {

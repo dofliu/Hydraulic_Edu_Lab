@@ -182,6 +182,8 @@ const Stage: React.FC = () => {
     barB: cy && sim.has(`${cy}.B`) ? sim.bar(`${cy}.B`) : 0,
     bar2A: cy2 ? sim.bar(`${cy2}.A`) : undefined,
     bar2B: cy2 && sim.has(`${cy2}.B`) ? sim.bar(`${cy2}.B`) : undefined,
+    accOil: sim.has('ACC') ? sim.accOil('ACC') : undefined,
+    accBar: sim.has('ACC') ? sim.accBar('ACC') : undefined,
     relief: sim.lpm('RV'),
     load: cy ? Math.abs(ex.loads[cy]?.force ?? 0) : 0,
     fault: Boolean(sim.fault),
@@ -325,6 +327,30 @@ const Stage: React.FC = () => {
                       <span className="sh-kpi-val">
                         {heatKw.toFixed(2)}
                         <small>kW</small>
+                      </span>
+                    </div>
+                  </>
+                ) : ex.rig.variant === 'accumulator' ? (
+                  <>
+                    <div className={`sh-kpi ${sim.pumpOn ? 'good' : 'hot'}`}>
+                      <span className="sh-kpi-label">{sim.pumpOn ? 'Pump Online' : 'Pump Blackout'}</span>
+                      <span className="sh-kpi-val">
+                        {pBar.toFixed(1)}
+                        <small>bar</small>
+                      </span>
+                    </div>
+                    <div className="sh-kpi good">
+                      <span className="sh-kpi-label">Accumulator</span>
+                      <span className="sh-kpi-val">
+                        {(sim.has('ACC') ? sim.accBar('ACC') : 0).toFixed(1)}
+                        <small>bar</small>
+                      </span>
+                    </div>
+                    <div className="sh-kpi amber">
+                      <span className="sh-kpi-label">Stored Oil</span>
+                      <span className="sh-kpi-val">
+                        {((sim.has('ACC') ? sim.accOil('ACC') : 0) * 1000).toFixed(0)}
+                        <small>mL</small>
                       </span>
                     </div>
                   </>

@@ -122,6 +122,11 @@ const WRONG: [string, string, () => Work, string][] = [
   ['E-03', '外洩口 T 未接回油箱（先導鎖死）', () => ({ hoses: without(sol('E-03').hoses, 'PR.T', 'TK2.T'), settings: { RV: 60, PR: 25 } }), '工件夾碎'],
   ['E-03', '減壓閥設定過高（45 bar）', () => ({ hoses: sol('E-03').hoses, settings: { RV: 60, PR: 45 } }), '目標 25 bar'],
   ['E-03', '主溢流閥設定過低（30 bar）', () => ({ hoses: sol('E-03').hoses, settings: { RV: 30, PR: 25 } }), '必須高於減壓閥'],
+  ['E-04', '未裝單向閥（停泵倒流洩光）', () => ({ hoses: [H('PU.P', 'ACC.P'), ...without(sol('E-04').hoses, 'PU.P', 'CK.A').filter(h => !(h.a.includes('CK') || h.b.includes('CK')))], settings: { RV: 50, ACC: 0 } }), '檢查泵出口是否有裝單向閥防止逆流'],
+  ['E-04', '手動洩壓閥未關（設定 100%）', () => ({ hoses: sol('E-04').hoses, settings: { RV: 50, ACC: 100 } }), '手動洩壓閥未全關'],
+  ['E-04', '洩壓口 ACC.T 未接回油箱', () => ({ hoses: without(sol('E-04').hoses, 'ACC.T', 'TK2.T'), settings: { RV: 50, ACC: 0 } }), 'T 口已接回油箱'],
+  ['E-04', '單向閥裝反（CK 接反）', () => ({ hoses: swap(sol('E-04').hoses, 'CK.A', 'CK.B'), settings: { RV: 50, ACC: 0 } }), '蓄壓器充壓不足'],
+  ['E-04', '主溢流閥設定過低（20 bar）', () => ({ hoses: sol('E-04').hoses, settings: { RV: 20, ACC: 0 } }), '目標 50 bar'],
 ];
 
 describe('典型錯誤', () => {

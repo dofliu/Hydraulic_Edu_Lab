@@ -2,7 +2,7 @@
 import { tr } from '../i18n';
 import type { Step } from '../sim/check';
 import type { Comp } from '../sim/types';
-import { CB, FEED, G1, PR, PU, RV, SEQ, SUPPLY, SUPPLY_T, TK, f0, f1, h, need, note, type Exercise, type UnitId } from './types';
+import { ACC, CB, CK, FEED, G1, PR, PU, RV, SEQ, SUPPLY, SUPPLY_T, TK, f0, f1, h, need, note, type Exercise, type UnitId } from './types';
 
 export const UNITS: { id: UnitId; title: string; text: string }[] = [
   { id: 'A', title: tr('動力與壓力'), text: tr('泵只負責送油，壓力是負載頂出來的。先學會用溢流閥把壓力關在安全範圍裡。') },
@@ -14,7 +14,6 @@ export const UNITS: { id: UnitId; title: string; text: string }[] = [
 
 /** 之後要做的單元，先列在首頁讓老師與學生知道課程的全貌 */
 export const PLANNED: { title: string; items: string[] }[] = [
-  { title: tr('壓力控制'), items: [tr('蓄壓器：保壓與緊急動力')] },
   { title: tr('電氣油壓'), items: [tr('電磁閥與極限開關'), tr('單一循環與連續往復'), tr('兩支缸的順序動作'), tr('用 PLC 控制油壓')] },
   { title: tr('故障診斷'), items: [tr('壓力上不去'), tr('缸不動或太慢'), tr('負載下滑'), tr('油溫過高')] },
   { title: tr('綜合案例'), items: [tr('油壓沖床'), tr('堆高機升降'), tr('夾緊與鑽孔'), tr('風力機的油壓變槳與煞車')] },
@@ -1529,5 +1528,199 @@ const E03: Exercise = {
   ],
 };
 
-export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01, E01, E02, E03];
+const E04: Exercise = {
+  id: 'E-04',
+  unit: 'E',
+  title: tr('蓄壓器：保壓與緊急動力'),
+  brief: tr('利用蓄壓器吸收壓力波動、停泵保壓，並在斷電停機時釋放緊急液壓動力推動負載。'),
+  story: tr(
+    '自動化沖壓與滑台產線中，若突然遭遇外部斷電或主油泵故障跳脫，重載滑台若卡在行程中途可能導致昂貴模具損毀或工件卡死。為了保障設備與人員安全，工程師在主油路並聯了一組「氣囊式蓄壓器組（Accumulator）」，並在泵出口配置「防倒流單向閥」。平時油泵將蓄壓器充至 50 bar 飽和儲能；當泵停機時，單向閥牢牢鎖住壓力，蓄壓器仍能獨立提供儲備液壓動力推動滑台走完全程！最後，在檢修前必須開啟內建的手動洩壓閥，將蓄壓器內部殘存的危險高壓安全排放至 0 bar。'
+  ),
+  goals: [
+    tr('泵出口 P 接至單向閥 CK.A，溢流閥設定 50 bar'),
+    tr('單向閥出口 CK.B 接至蓄壓器 ACC.P、壓力錶 G2.P 與方向閥 V1.P'),
+    tr('蓄壓器洩壓口 ACC.T 接回油箱（TK2.T）'),
+    tr('方向閥 A、B 口接至滑台缸 CY.A、CY.B，V1.T 回油箱'),
+    tr('啟動泵，蓄壓器充油飽和至 50 bar（存油達 0.60 L）'),
+    tr('停止油泵（模擬停電），驗證單向閥保壓：系統仍維持 50 bar 高壓'),
+    tr('手把推向「緊急推出」：在停泵狀態下，蓄壓器釋放儲能推動 1500 N 負載走完 100 mm 行程'),
+    tr('手把打回中位，將手動洩壓閥開度調至 100%：確認蓄壓器安全洩壓至 0 bar，消除危險殘壓'),
+  ],
+  notes: [
+    tr('波以耳定律（Boyle\'s Law）：氣囊式蓄壓器利用封閉氮氣的可壓縮性儲存壓力能（p · V = 常數）。充氮預壓設定為 20 bar，當油壓升至 50 bar 時，氣體被壓縮至原體積的 40%，儲存 600 mL 壓力油。'),
+    tr('單向閥的關鍵防線：蓄壓器儲能迴路必須在油泵出口加裝單向閥。否則一旦停泵，蓄壓器高壓油會經由泵內部間隙倒灌回油箱，導致保壓失敗並可能使油泵反轉受損！'),
+    tr('緊急動力儲備：油泵停轉後，蓄壓器膨脹釋放 80 mL 壓力油推動缸走完 100 mm 行程，壓力僅由 50 bar 降至約 41.7 bar，依然遠高於推動 1500 N 負載所需之 19.2 bar。'),
+    tr('殘壓危害與零能量狀態（LOTO）：蓄壓器即使斷電停機仍蓄積極大高壓能量。維修前若未手動開啟洩壓閥排放壓力，貿然拆卸油管將噴出致命高壓油柱！'),
+  ],
+  size: [840, 620],
+  comps: [
+    PU(360, 520),
+    { ...RV(180, 480, 50), label: 'left' },
+    { ...G1(180, 350), label: 'below' },
+    TK(180, 566),
+    { ...CK(360, 420, { rot: 270 }), label: 'left' },
+    { id: 'V1', kind: 'dcv43', centre: 'closed', x: 360, y: 300, name: tr('4/3 閥'), label: 'left' },
+    { ...ACC(530, 360, 0), label: 'left' },
+    { id: 'TK2', kind: 'tank', x: 530, y: 490, name: tr('油箱') },
+    { id: 'G2', kind: 'gauge', x: 530, y: 240, name: tr('蓄壓器壓力錶') },
+    { id: 'CY', kind: 'cyl', x: 700, y: 150, name: tr('滑台缸'), stroke: 100, bore: 32, rod: 20, label: 'above' },
+  ],
+  fixed: SUPPLY_T,
+  loads: {
+    CY: { force: 1500, friction: 30 },
+  },
+  rig: { kind: 'slide', cyl: 'CY', variant: 'accumulator' },
+  levers: { V1: { plus: tr('緊急推出'), minus: tr('縮回') } },
+  knobs: ['RV', 'ACC'],
+  steps: () => [
+    {
+      name: tr('確認主溢流閥 50 bar 與手動洩壓閥 0% (全關)'),
+      run: 0.5,
+      expect: (m) => {
+        const setRV = m.sim.settings['RV'] ?? 50;
+        const setACC = m.sim.settings['ACC'] ?? 0;
+        return [
+          need(!m.fault, tr('系統無超壓'), tr('系統超壓跳脫')),
+          need(setRV >= 45 && setRV <= 55, tr('主溢流閥設定 50 bar 正常'), tr('主溢流閥設定不符（目標 50 bar，目前 {0} bar）', f0(setRV))),
+          need(setACC === 0, tr('手動洩壓閥處於 0% 全關狀態'), tr('手動洩壓閥未全關（目前開度 {0}%），油液將直接洩回油箱無法蓄能', f0(setACC))),
+        ];
+      },
+    },
+    {
+      name: tr('啟動泵：蓄壓器充油飽和至 50 bar（儲存 600 mL 壓力油）'),
+      act: { pump: true },
+      run: 10.0,
+      expect: (m) => {
+        const accP = m.sim.bar('ACC.P');
+        const accOil = m.sim.accOil('ACC');
+        const mainP = m.p('PU.P').end;
+        return [
+          need(!m.fault, tr('系統壓力正常'), tr('系統超壓跳脫：請檢查管路與溢流閥')),
+          need(mainP >= 48, tr('泵出口建立足夠充壓壓力（{0} bar）', f0(mainP)), tr('泵出口壓力不足（{0} bar）', f0(mainP))),
+          need(accP >= 48, tr('蓄壓器成功充壓至 {0} bar', f0(accP)), tr('蓄壓器充壓不足（{0} bar），請檢查單向閥或洩壓閥', f0(accP))),
+          need(accOil >= 0.55, tr('蓄壓器儲能充足（存油 {0} L）', f1(accOil)), tr('蓄壓器存油不足（{0} L）', f1(accOil))),
+        ];
+      },
+    },
+    {
+      name: tr('關閉油泵（模擬停電）：驗證單向閥保壓效果'),
+      act: { pump: false },
+      run: 1.5,
+      expect: (m) => {
+        const accP = m.sim.bar('ACC.P');
+        const mainP = m.sim.bar('PU.P');
+        return [
+          need(!m.fault, tr('系統無故障'), tr('系統故障')),
+          need(mainP <= 3, tr('泵出口壓力已洩除歸零（{0} bar）', f0(mainP)), tr('泵未正常停止（泵出口仍有 {0} bar）', f0(mainP))),
+          need(accP >= 48, tr('單向閥成功保壓：蓄壓器維持 {0} bar 高壓儲能', f0(accP)), tr('保壓失敗！蓄壓器壓力跌至 {0} bar：檢查泵出口是否有裝單向閥防止逆流', f0(accP))),
+        ];
+      },
+    },
+    {
+      name: tr('停電緊急動作：操作方向閥推出，蓄壓器獨立推動重載缸'),
+      act: { cmd: { V1: 1 } },
+      run: 2.0,
+      expect: (m) => {
+        const c1 = m.cyl('CY');
+        const accP = m.sim.bar('ACC.P');
+        const accOil = m.sim.accOil('ACC');
+        return [
+          need(!m.fault, tr('緊急動作正常'), tr('系統超壓跳脫')),
+          need(c1.to >= 98, tr('重載缸在停泵狀態下順利伸到底（位置 {0} mm）', f0(c1.to)), tr('重載缸未能完全伸出（目前 {0} mm），蓄壓器儲能不足', f0(c1.to))),
+          need(accP >= 38, tr('蓄壓器釋放能量後仍保有充沛殘壓（{0} bar）', f0(accP)), tr('蓄壓器壓力異常偏低（{0} bar）', f0(accP))),
+          need(accOil <= 0.54, tr('蓄壓器成功釋出油液提供作功（剩餘 {0} L）', f1(accOil)), tr('蓄壓器未正常釋放油液')),
+        ];
+      },
+    },
+    {
+      name: tr('方向閥置中，開啟手動洩壓閥 100%：完全洩壓確保檢修安全'),
+      act: { cmd: { V1: 0 }, set: { ACC: 100 } },
+      run: 4.0,
+      expect: (m) => {
+        const accP = m.sim.bar('ACC.P');
+        const accOil = m.sim.accOil('ACC');
+        return [
+          need(!m.fault, tr('洩壓程序正常'), tr('系統故障')),
+          need(accP <= 1.0, tr('蓄壓器高壓已完全洩除至 0 bar，達到安全零能量狀態（LOTO）'), tr('蓄壓器仍殘存危險高壓（{0} bar）！請確認手動洩壓閥是否調至 100% 且 T 口已接回油箱', f0(accP))),
+          need(accOil <= 0.02, tr('蓄壓器內部壓力油已全數排回油箱（剩餘 {0} L）', f1(accOil)), tr('蓄壓器內部仍有殘油未排盡（剩餘 {0} L）', f1(accOil))),
+        ];
+      },
+    },
+  ],
+  solution: {
+    hoses: [
+      h('PU.P', 'CK.A'),
+      h('CK.B', 'ACC.P'),
+      h('ACC.P', 'G2.P'),
+      h('ACC.P', 'V1.P'),
+      h('V1.T', 'PU.T'),
+      h('ACC.T', 'TK2.T'),
+      h('V1.A', 'CY.A'),
+      h('V1.B', 'CY.B'),
+    ],
+    settings: { RV: 50, ACC: 0 },
+  },
+  guide: [
+    {
+      text: tr('泵出口 P 接到單向閥進口 CK.A'),
+      why: tr('單向閥能阻擋蓄壓器高壓油在停泵時倒灌回泵體洩漏。'),
+      focus: ['PU.P', 'CK.A'],
+      done: (c) => c.joined('PU.P', 'CK.A'),
+    },
+    {
+      text: tr('單向閥出口 CK.B 接到蓄壓器主油口 ACC.P'),
+      why: tr('經過單向閥後的壓力油充入蓄壓器壓縮氣囊儲存能量。'),
+      focus: ['CK.B', 'ACC.P'],
+      done: (c) => c.joined('CK.B', 'ACC.P'),
+    },
+    {
+      text: tr('蓄壓器壓力錶 G2 接到蓄壓器 P 口'),
+      why: tr('監控蓄壓器內部儲能壓力與保壓狀態。'),
+      focus: ['G2.P', 'ACC.P'],
+      done: (c) => c.joined('G2.P', 'ACC.P'),
+    },
+    {
+      text: tr('蓄壓器洩壓口 ACC.T 接回油箱（TK2.T）'),
+      why: tr('手動安全洩壓閥開啟時，蓄壓器內部存油必須能由此排回油箱。'),
+      focus: ['ACC.T', 'TK2.T'],
+      done: (c) => c.joined('ACC.T', 'TK2.T') || c.joined('ACC.T', 'TK.T') || c.joined('ACC.T', 'PU.T'),
+    },
+    {
+      text: tr('蓄壓器 P 口接到方向閥進油口 V1.P'),
+      why: tr('將蓄壓器與泵的壓力油引至方向閥供作動使用。'),
+      focus: ['ACC.P', 'V1.P'],
+      done: (c) => c.joined('ACC.P', 'V1.P') || c.joined('CK.B', 'V1.P'),
+    },
+    {
+      text: tr('方向閥 T 口接回動力單元油箱（PU.T）'),
+      why: tr('油壓缸作動時的回油由此流回主油箱。'),
+      focus: ['V1.T', 'PU.T'],
+      done: (c) => c.joined('V1.T', 'PU.T') || c.joined('V1.T', 'TK.T') || c.joined('V1.T', 'TK2.T'),
+    },
+    {
+      text: tr('方向閥 A 口接到滑台缸無桿腔 CY.A'),
+      why: tr('推動滑台缸伸出。'),
+      focus: ['V1.A', 'CY.A'],
+      done: (c) => c.joined('V1.A', 'CY.A'),
+    },
+    {
+      text: tr('方向閥 B 口接到滑台缸有桿腔 CY.B'),
+      why: tr('推動滑台缸縮回。'),
+      focus: ['V1.B', 'CY.B'],
+      done: (c) => c.joined('V1.B', 'CY.B'),
+    },
+    {
+      text: tr('設定溢流閥 50 bar、手動洩壓閥 0% (全關)'),
+      why: tr('系統最高工作壓力 50 bar；洩壓閥平時關閉以利蓄壓。'),
+      done: (c) => c.setting('RV') >= 45 && c.setting('RV') <= 55 && c.setting('ACC') === 0,
+    },
+    {
+      text: tr('啟動泵，依序測試充壓、停泵保壓、緊急動作與安全洩壓'),
+      done: (c) => c.pumpOn || c.passed,
+    },
+    checkStep,
+  ],
+};
+
+export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01, E01, E02, E03, E04];
 export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id);

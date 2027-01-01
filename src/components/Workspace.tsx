@@ -138,6 +138,8 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
       bar: s.bar('PU.P'),
       barA: cy ? s.bar(`${cy}.A`) : 0,
       barB: cy && s.has(`${cy}.B`) ? s.bar(`${cy}.B`) : 0,
+      accOil: s.has('ACC.P') ? s.accOil('ACC') : undefined,
+      accBar: s.has('ACC.P') ? s.accBar('ACC') : undefined,
       relief: s.lpm('RV'),
       load: cy ? Math.abs(ex.loads[cy]?.force ?? 0) : 0,
       fault: Boolean(s.fault),
@@ -443,6 +445,22 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
                   </dd>
                 </div>
               )}
+            </>
+          )}
+          {sim.has('ACC.P') && (
+            <>
+              <div>
+                <dt>{tr('蓄壓器壓力')}</dt>
+                <dd>
+                  {sim.accBar('ACC').toFixed(1)} <small>bar</small>
+                </dd>
+              </div>
+              <div>
+                <dt>{tr('蓄壓器存油')}</dt>
+                <dd>
+                  {sim.accOil('ACC').toFixed(2)} <small>L</small>
+                </dd>
+              </div>
             </>
           )}
         </dl>

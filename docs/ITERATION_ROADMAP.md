@@ -35,7 +35,7 @@
   - 觀念：主迴路維持高壓，夾緊支路透過常開型減壓閥限制二次側最高壓力，避免夾壞工件。
   - 引擎／畫面：新增減壓閥元件（`reducing`）與雙壓力錶比較。
   - Shorts 影片：`shorts/E-03-pressure-reducing.mp4`
-- [ ] **E-04 蓄壓器：保壓與緊急動力（Hydraulic Accumulator）**
+- [x] **E-04 蓄壓器：保壓與緊急動力（Hydraulic Accumulator）**
   - 觀念：充氣囊式蓄壓器儲存壓力油，在停泵時保壓並提供緊急行程；拆管前需操作手動洩壓閥。
   - 引擎／畫面：新增蓄壓器元件（`accumulator`，氣體波義耳定律模型）與手動洩壓閥，搭配 2.5D 顯示充壓液位。
   - Shorts 影片：`shorts/E-04-accumulator.mp4`
@@ -111,3 +111,5 @@
 | 2027-01-01 08:45 | 1fc43d7 | E-01 配衡閥：穩穩放下重物（新增 counterbalance 元件／3:1 先導／ISO 符號／5 種典型錯誤與雙語） | `shorts/E-01-counterbalance.mp4`（英文版，1080×1920, 30s, 2.9 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 125/125、i18n 500 句全通過、smoke 210/210、ffprobe + 6 影格確認（83 mm/s 平穩下降、中位零漂移） | E-02 順序閥（先夾緊再加工） |
 | 2027-01-01 12:42 | a7eb4bd | E-02 順序閥：先夾緊再加工（新增 sequence 元件／外洩口／雙缸 clampDrill 機台／5 種典型錯誤與雙語） | `shorts/E-02-sequence-valve.mp4`（英文版，1080×1920, 30s, 2.6 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 137/137、i18n 572 句全通過、smoke 217/217、ffprobe + 6 影格確認（夾緊缸 35 bar 啟動加工缸） | E-03 減壓閥（一個泵兩種壓力） |
 | 2027-01-01 16:42 | b046349 | E-03 減壓閥：一個泵兩種壓力（新增 reducing 元件／出口先導／外洩口／雙壓錶顯示／5 種典型錯誤與雙語） | `shorts/E-03-pressure-reducing.mp4`（英文版，1080×1920, 30s, 3.2 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 149/149、i18n 627 句全通過、smoke 224/224、ffprobe + 6 影格確認（主系統 60 bar、夾緊支路穩壓 25 bar） | E-04 蓄壓器（保壓與緊急動力） |
+| 2027-01-01 20:53 | HEAD | E-04 蓄壓器：保壓與緊急動力（新增 accumulator 充氣囊式模型／波義耳定律／手動洩壓閥／停泵逆流洩漏與單向閥隔離／2.5D 液位與壓力顯示／5 種典型錯誤與雙語） | `shorts/E-04-accumulator.mp4`（英文版，1080×1920, 30s, 3.4 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 162/162、i18n 706 句全通過、smoke 240/240、ffprobe + 6 影格確認（50 bar 蓄壓充壓、停泵 1500 N 緊急行程 100 mm、洩壓 0 bar LOTO 安全） | F-01 電磁閥與極限開關（電氣油壓控制） |
+

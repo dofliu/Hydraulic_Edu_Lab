@@ -23,6 +23,8 @@ export interface RigState {
   bar2B?: number;
   seqBar?: number;
   seqOpen?: boolean;
+  accOil?: number;
+  accBar?: number;
   /** 系統壓力、缸兩側壓力（bar） */
   bar: number;
   barA: number;
@@ -143,6 +145,24 @@ function slide(s: RigState): Iso {
     if (spin) g.dot(8.8, 2.6, 1.7, 0.16, '#FFFFFF', 0.5 + 0.3 * Math.sin(s.t * 40));
   } else {
     g.box(9.5, 2.0, 0.7, 0.25, 1.2, 0.9, C.red);
+  }
+  if (s.variant === 'accumulator') {
+    // 蓄壓器鋼瓶 (Accumulator Pressure Vessel)
+    const ax = 2.0;
+    const ay = 0.6;
+    g.box(ax - 0.4, ay - 0.4, 0, 0.8, 0.8, 0.7, '#3E6C8A'); // 基座
+    g.cyl('z', ax, ay, 0.7, 0.34, 1.8, '#1B2631', { n: 12 }); // 鋼瓶主體
+    // 充氮閥與頂蓋
+    g.cyl('z', ax, ay, 2.5, 0.12, 0.25, C.silver, { n: 8 });
+    // 油量視窗 / 液位柱
+    const oilFrac = Math.max(0, Math.min(1, (s.accOil ?? 0) / 1.0));
+    const oilH = oilFrac * 1.4;
+    if (oilH > 0.04) {
+      g.cyl('z', ax, ay, 0.75, 0.35, oilH, '#E0A93B', { n: 12 });
+    }
+    const accP = s.accBar ?? (s.barA > 10 ? s.barA : s.bar);
+    g.tag(ax, ay, 2.8, -48, -46, `${n0(accP)} bar`, accP > 2, accP > 40 ? 'ok' : 'info');
+    g.tag(ax, ay, 1.6, 56, 16, tr('存油 {0} L', (s.accOil ?? 0).toFixed(2)), (s.accOil ?? 0) > 0.05, 'info');
   }
   pack(g, 0.4, 3.8, s);
   const moving = Math.abs(s.mmps) > 2;

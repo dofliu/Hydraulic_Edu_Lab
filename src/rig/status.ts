@@ -31,6 +31,26 @@ export function statusOf(ex: Exercise, sim: Sim): Verdict {
   const [out, back] = WORDS[ex.rig.kind] ?? WORDS.slide;
   if (sim.cavitated(`${cy}.A`) || sim.cavitated(`${cy}.B`)) return ['warn', tr('負載拖著缸跑（{0} mm/s），油跟不上，缸裡被抽成真空', n0(Math.abs(v)))];
 
+  if (ex.rig.variant === 'accumulator') {
+    const accP = sim.bar('ACC.P');
+    const accOil = sim.accOil('ACC');
+    if (!sim.pumpOn) {
+      if (Math.abs(v) > 2) {
+        return ['on', tr('停電/停泵緊急動力：蓄壓器供油推動油壓缸（{0} mm/s，管路 {1} bar）', n0(Math.abs(v)), n0(accP))];
+      }
+      if (accP > 10 || accOil > 0.05) {
+        return ['warn', tr('泵已停止但蓄壓器仍儲能（{0} bar，存油 {1} L）！危險殘壓，必須開洩壓閥方可檢修', n0(accP), accOil.toFixed(2))];
+      }
+      return ['off', tr('蓄壓器已安全洩壓（0 bar），無殘壓危險，泵已停止。')];
+    }
+    if (Math.abs(v) > 2) {
+      return ['on', tr('{0}，速度 {1} mm/s，管路 {2} bar', v > 0 ? out : back, n0(Math.abs(v)), n0(accP))];
+    }
+    if (accP >= 45 && accOil > 0.5) {
+      return ['on', tr('蓄壓器充壓完成：保壓 {0} bar，存油 {1} L，隨時提供備用動力', n0(accP), accOil.toFixed(2))];
+    }
+  }
+
   if (ex.rig.variant === 'reducing') {
     const p1 = sim.bar(`${cy}.A`);
     if (!sim.pumpOn) return ['off', tr('泵停著。接好油管後按「啟動」。')];

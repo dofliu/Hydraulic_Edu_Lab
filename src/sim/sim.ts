@@ -34,6 +34,7 @@ const G_RELIEF = 1e-9;
 const G_CB = 1.2e-9;
 const G_SEQ = 1.2e-9;
 const G_CHECK = 5e-10;
+const G_ACC = 2e-8;
 /** 方向閥滑軸的內漏（每個相鄰油口之間） */
 const G_LEAK = 3e-14;
 /** 泵的內漏：壓力越高，送出的油越少 */
@@ -155,6 +156,10 @@ export class Sim {
         load: circuit.loads[c.id] ?? { force: 0 },
         q: 0,
       };
+      if (c.kind === 'accumulator') {
+        el.L = (c.flow ?? 1.0) * 1e-3;
+        el.x = 0;
+      }
       const old = carry?.byId.get(c.id);
       if (old && old.c.kind === c.kind) {
         el.x = clamp(old.x, 0, el.L);
@@ -228,7 +233,7 @@ export class Sim {
     this.settings[id] = value;
   }
   private setting(c: Comp): number {
-    return this.settings[c.id] ?? c.set ?? (c.kind === 'relief' || c.kind === 'counterbalance' ? 50 : 100);
+    return this.settings[c.id] ?? c.set ?? (c.kind === 'accumulator' ? 0 : c.kind === 'relief' || c.kind === 'counterbalance' ? 50 : 100);
   }
 
   /* ---------- 計算 ---------- */
@@ -300,11 +305,15 @@ export class Sim {
     const n = el.n;
     switch (el.c.kind) {
       case 'power': {
-        // 定量泵：從油箱吸油送到 P。停機時出口的單向閥擋住倒流。
-        const q = this.pumpOn ? Math.max(0, (el.c.flow ?? DEFAULTS.flow) * LPM - G_PUMP * p[n[0]]) : 0;
-        this.Q[n[0]] += q;
-        this.G[n[0]] += G_PUMP;
-        el.q = q;
+        // 定量泵：運轉時從油箱吸油送到 P；停機時無主動送油，若未裝單向閥油液會經由內部間隙回洩油箱
+        if (this.pumpOn) {
+          const q = Math.max(0, (el.c.flow ?? DEFAULTS.flow) * LPM - G_PUMP * p[n[0]]);
+          this.Q[n[0]] += q;
+          this.G[n[0]] += G_PUMP;
+          el.q = q;
+        } else {
+          el.q = -this.seat(G_CHECK * 2, n[0], n[1], 0);
+        }
         break;
       }
       case 'relief':
@@ -393,6 +402,38 @@ export class Sim {
         el.q = forward - reverse;
         el.s = u;
         if (drained) this.linear(G_LEAK, n[1], n[2]);
+        break;
+      }
+      case 'accumulator': {
+        // 氣囊式蓄壓器：V0 總容積（預設 1.0 L），p0 充氮預壓（20 bar）
+        // 氣體等溫壓縮：pGas = p0 * V0 / Vgas
+        // P 口充放油；T 口為內建手動洩壓閥之回油箱接口（開度 0~100%）
+        const V0 = el.L;
+        const p0 = 20 * BAR;
+        const Voil = el.x;
+        const Vgas = Math.max(0.05 * V0, V0 - Voil);
+        const pGas = p0 * (V0 / Vgas);
+        const pP = p[n[0]];
+
+        let qAcc = 0;
+        let gAcc = 0;
+        if (pP > pGas || Voil > 0) {
+          qAcc = G_ACC * (pP - pGas);
+          if (Voil <= 0 && qAcc < 0) qAcc = 0;
+          else gAcc = G_ACC;
+        }
+
+        this.Q[n[0]] -= qAcc;
+        this.G[n[0]] += gAcc;
+        el.x = clamp(Voil + qAcc * h, 0, 0.95 * V0);
+        el.s = el.x / V0; // 充液比例 0..1
+        el.q = qAcc;
+
+        // 手動安全洩壓閥（設定值 0..100%）
+        const uBleed = clamp(this.setting(el.c) / 100, 0, 1);
+        if (uBleed > 0) {
+          this.orifice(K_THROTTLE * uBleed * uBleed, n[0], n[1]);
+        }
         break;
       }
       case 'dcv32':
@@ -514,6 +555,20 @@ export class Sim {
   lpm(id: string): number {
     return (this.byId.get(id)?.q ?? 0) / LPM;
   }
+  /** 蓄壓器目前的儲油量（L） */
+  accOil(id: string): number {
+    const el = this.byId.get(id);
+    return el && el.c.kind === 'accumulator' ? el.x * 1000 : 0;
+  }
+  /** 蓄壓器內部的氣體壓力（bar） */
+  accBar(id: string): number {
+    const el = this.byId.get(id);
+    if (!el || el.c.kind !== 'accumulator') return 0;
+    const V0 = el.L;
+    const p0 = 20 * BAR;
+    const Vgas = Math.max(0.05 * V0, V0 - el.x);
+    return (p0 * (V0 / Vgas)) / BAR;
+  }
   /** 節點編號與各節點的壓力（Pa），給量測用 */
   nodeOf(r: PortRef): number {
     return this.node.get(r) ?? -1;
@@ -580,6 +635,14 @@ export class Sim {
         case 'sequence':
           through('A', 'B', el.q);
           break;
+        case 'accumulator': {
+          add('P', -el.q);
+          const uBleed = clamp(this.setting(el.c) / 100, 0, 1);
+          if (uBleed > 0) {
+            through('P', 'T', flow(K_THROTTLE * uBleed * uBleed, n[0], n[1]));
+          }
+          break;
+        }
         case 'cyl':
           add('A', -el.A * el.v);
           add('B', el.a * el.v);

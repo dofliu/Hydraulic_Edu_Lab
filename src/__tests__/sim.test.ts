@@ -485,6 +485,92 @@ describe('壓力控制：減壓閥', () => {
   });
 });
 
+describe('蓄壓器：充油保壓、緊急動力與手動洩壓', () => {
+  const CK: Comp = { ...at, id: 'CK', kind: 'check' };
+  const ACC: Comp = { ...at, id: 'ACC', kind: 'accumulator', flow: 1.0, set: 0 };
+  const TK2: Comp = { ...at, id: 'TK2', kind: 'tank' };
+  const G2: Comp = { ...at, id: 'G2', kind: 'gauge' };
+  const V43: Comp = { ...at, id: 'V', kind: 'dcv43', centre: 'closed' };
+  const CY100: Comp = { ...at, id: 'CY', kind: 'cyl', bore: 32, rod: 20, stroke: 100 };
+
+  const accHoses = [
+    ...base, // PU.P-RV.P, RV.T-PU.T, G1.P-PU.P
+    ...hose(
+      'PU.P-CK.A',
+      'CK.B-ACC.P',
+      'ACC.P-G2.P',
+      'ACC.P-V.P',
+      'V.T-PU.T',
+      'ACC.T-TK2.T',
+      'V.A-CY.A',
+      'V.B-CY.B'
+    ),
+  ];
+
+  it('泵啟動時充油至 50 bar，停泵後單向閥保壓', () => {
+    const sim = build([PU, RV, G1, CK, ACC, TK2, G2, V43, CY100], accHoses, {}, { RV: 50 });
+    sim.setPump(true);
+    // 充油 10 秒使蓄壓器充飽至 50 bar
+    sim.step(10);
+    expect(sim.accOil('ACC')).toBeCloseTo(0.6, 1);
+    expect(sim.bar('ACC.P')).toBeGreaterThan(49);
+    expect(sim.bar('ACC.P')).toBeLessThan(51.5);
+
+    // 停泵：單向閥阻止倒流，蓄壓器迴路仍維持 50 bar
+    sim.setPump(false);
+    sim.step(1.0);
+    expect(sim.bar('PU.P')).toBeLessThan(1); // 泵端壓力洩去
+    expect(sim.bar('ACC.P')).toBeGreaterThan(49); // 蓄壓器保壓成功
+  });
+
+  it('停泵狀態下，蓄壓器能提供緊急動力推動重載缸走完全程', () => {
+    const loads = { CY: { force: 1500 } };
+    const sim = build([PU, RV, G1, CK, ACC, TK2, G2, V43, CY100], accHoses, loads, { RV: 50 });
+    sim.setPump(true);
+    sim.step(10); // 充飽
+    sim.setPump(false); // 模擬斷電/停機
+
+    // 操作方向閥伸出：泵未運轉，全靠蓄壓器油液釋放能量
+    sim.setCmd('V', 1);
+    const m = measure(sim, 2.0);
+    // 缸伸到底 100 mm
+    expect(m.cyl('CY').to).toBeGreaterThan(98);
+    // 釋放約 80 mL 油，氣體膨脹，壓力仍有 40 bar 以上
+    expect(sim.accOil('ACC')).toBeLessThan(0.53);
+    expect(sim.bar('ACC.P')).toBeGreaterThan(40);
+  });
+
+  it('打開手動洩壓閥（設定 100%），安全排放蓄壓器存油與壓力至 0 bar', () => {
+    const sim = build([PU, RV, G1, CK, ACC, TK2, G2, V43, CY100], accHoses, {}, { RV: 50 });
+    sim.setPump(true);
+    sim.step(10);
+    sim.setPump(false);
+
+    // 開啟手動洩壓閥 100%
+    sim.set('ACC', 100);
+    sim.step(3.5);
+    expect(sim.bar('ACC.P')).toBeLessThan(1.0);
+    expect(sim.accOil('ACC')).toBeLessThan(0.01);
+  });
+
+  it('若未裝單向閥，停泵時蓄壓器油液由泵內部間隙倒流洩光', () => {
+    // 移除單向閥，直接把 PU.P 接到 ACC.P
+    const noCheckHoses = accHoses
+      .filter((h) => !(h.a.includes('CK') || h.b.includes('CK')))
+      .concat({ a: 'PU.P', b: 'ACC.P' });
+    const sim = build([PU, RV, G1, ACC, TK2, G2, V43, CY100], noCheckHoses, {}, { RV: 50 });
+    sim.setPump(true);
+    sim.step(10);
+    expect(sim.bar('ACC.P')).toBeGreaterThan(49);
+
+    // 停泵：沒有單向閥阻擋，油液倒流洩光
+    sim.setPump(false);
+    sim.step(4.0);
+    expect(sim.bar('ACC.P')).toBeLessThan(2.0);
+    expect(sim.accOil('ACC')).toBeLessThan(0.05);
+  });
+});
+
 describe('油管流量', () => {
   it('兩端各只有一條管時，管裡的流量就是泵送出的流量', () => {
     const sim = build([PU, RV, G1], base);

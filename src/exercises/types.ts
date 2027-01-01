@@ -110,3 +110,22 @@ export const PR = (x: number, y: number, set = 25, opt?: { rot?: number; flip?: 
   range: [10, 50],
   ...opt,
 });
+export const ACC = (x: number, y: number, set = 0, opt?: { rot?: number; flip?: boolean; label?: 'left' | 'right' | 'above' | 'below' }): Comp => ({
+  id: 'ACC',
+  kind: 'accumulator',
+  x,
+  y,
+  name: tr('蓄壓器洩壓閥'),
+  flow: 1.0,
+  set,
+  range: [0, 100],
+  ...opt,
+});
+export const CK = (x: number, y: number, opt?: { rot?: number; flip?: boolean; label?: 'left' | 'right' | 'above' | 'below' }): Comp => ({
+  id: 'CK',
+  kind: 'check',
+  x,
+  y,
+  name: tr('單向閥'),
+  ...opt,
+});
