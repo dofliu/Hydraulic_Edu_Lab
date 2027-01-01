@@ -18,6 +18,8 @@ export interface Live {
   flow: number;
   /** 負載的力（N） */
   load: number;
+  /** 電磁閥線圈是否得電 */
+  energized?: boolean;
 }
 
 type BoxKind = 'par' | 'cross' | 'p2a' | 'a2t' | Centre;
@@ -147,6 +149,28 @@ export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement
             <path d="M-32,-24 V24" />
             <path d="M-96,0 H-102 L-109,-15" />
             <circle cx={-109} cy={-15} r={4} fill={INK} />
+            <path d={`M32,0 ${SPRING}`} />
+          </g>
+        </g>
+      );
+    }
+    case 'sol42': {
+      const coilOn = Boolean(live.energized);
+      return (
+        <g>
+          <path d="M-16,34 V24 M16,34 V24 M-16,-34 V-24 M16,-34 V-24" />
+          <g transform={`translate(${((live.spool + 1) / 2) * 64},0)`}>
+            <Box kind="par" at={-64} />
+            <Box kind="cross" at={0} />
+            <rect x={-96} y={-24} width={128} height={48} />
+            <path d="M-32,-24 V24" />
+            {/* ISO 1219 電磁鐵線圈 Y1 */}
+            <rect x={-124} y={-11} width={28} height={22} fill={coilOn ? '#19C37D' : '#FFFFFF'} stroke={coilOn ? '#0C7550' : INK} />
+            <path d="M-118,11 L-102,-11" stroke={coilOn ? '#FFFFFF' : INK} strokeWidth={1.8} />
+            <text x={-110} y={-15} textAnchor="middle" className="bn-sym-text" fontSize={10} fill={coilOn ? '#0C7550' : INK} fontWeight={700} stroke="none">
+              Y1
+            </text>
+            {/* 彈簧復歸 */}
             <path d={`M32,0 ${SPRING}`} />
           </g>
         </g>

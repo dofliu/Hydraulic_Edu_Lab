@@ -571,6 +571,75 @@ describe('蓄壓器：充油保壓、緊急動力與手動洩壓', () => {
   });
 });
 
+describe('電氣油壓：電磁閥與極限開關', () => {
+  const V1: Comp = { ...at, id: 'V1', kind: 'sol42' };
+  const electro = { valve: 'V1', cyl: 'CY', ls1At: 2, ls2At: 198, latchKey: 'K1', limitKey: 'LS2' };
+  const hoses = [...base, ...hose('PU.P-V1.P', 'V1.T-PU.T', 'V1.A-CY.A', 'V1.B-CY.B')];
+
+  it('接上 K1 自保持與 LS2 常閉：短按 S1 放開後伸到底並自動彈簧復歸', () => {
+    const sim = new Sim({ comps: [PU, RV, G1, V1, CY], hoses, loads: { CY: { force: 0, friction: 1500 } }, settings: { RV: 50, K1: 1, LS2: 1 }, electro });
+    sim.setPump(true);
+    sim.step(0.3);
+    expect(sim.mm('CY')).toBeLessThan(1);
+    expect(sim.electroState()?.ls1).toBe(true);
+
+    sim.setCmd('S1', 1);
+    sim.step(0.25);
+    sim.setCmd('S1', 0);
+    const mid = measure(sim, 1.4);
+    expect(mid.cyl('CY').to).toBeGreaterThan(90);
+    expect(sim.electroState()?.k1).toBe(true);
+    expect(sim.electroState()?.y1).toBe(true);
+
+    const end = measure(sim, 3.0);
+    expect(end.cyl('CY').to).toBeLessThan(2);
+    expect(end.cyl('CY').cav).toBe(false);
+    expect(sim.electroState()?.y1).toBe(false);
+    expect(sim.electroState()?.ls1).toBe(true);
+  });
+
+  it('未接 K1 自保持：放開 S1 後立即斷電退回原點（寸動）', () => {
+    const sim = new Sim({ comps: [PU, RV, G1, V1, CY], hoses, loads: { CY: { force: 0, friction: 1500 } }, settings: { RV: 50, K1: 0, LS2: 1 }, electro });
+    sim.setPump(true);
+    sim.setCmd('S1', 1);
+    sim.step(0.25);
+    expect(sim.electroState()?.y1).toBe(true);
+    sim.setCmd('S1', 0);
+    sim.step(1.0);
+    expect(sim.electroState()?.k1).toBe(false);
+    expect(sim.mm('CY')).toBeLessThan(2);
+  });
+
+  it('未接 LS2 復歸：伸到 200 mm 後 Y1 持續得電且溢流閥 50 bar 發熱', () => {
+    const sim = new Sim({ comps: [PU, RV, G1, V1, CY], hoses, loads: { CY: { force: 0, friction: 1500 } }, settings: { RV: 50, K1: 1, LS2: 0 }, electro });
+    sim.setPump(true);
+    sim.setCmd('S1', 1);
+    sim.step(0.25);
+    sim.setCmd('S1', 0);
+    sim.step(3.2);
+    expect(sim.mm('CY')).toBeGreaterThan(198);
+    expect(sim.electroState()?.ls2).toBe(true);
+    expect(sim.electroState()?.y1).toBe(true);
+    expect(sim.bar('PU.P')).toBeGreaterThan(48);
+    expect(sim.heatKw()).toBeGreaterThan(0.3);
+  });
+
+  it('按下常閉 STOP（S0）：中途立即切斷 K1 自保持並退回原點', () => {
+    const sim = new Sim({ comps: [PU, RV, G1, V1, CY], hoses, loads: { CY: { force: 0, friction: 1500 } }, settings: { RV: 50, K1: 1, LS2: 1 }, electro });
+    sim.setPump(true);
+    sim.setCmd('S1', 1);
+    sim.step(0.25);
+    sim.setCmd('S1', 0);
+    sim.step(0.9);
+    expect(sim.mm('CY')).toBeGreaterThan(60);
+    sim.setCmd('S0', 1);
+    const back = measure(sim, 1.4);
+    expect(back.cyl('CY').cav).toBe(false);
+    expect(sim.electroState()?.k1).toBe(false);
+    expect(sim.mm('CY')).toBeLessThan(2);
+  });
+});
+
 describe('油管流量', () => {
   it('兩端各只有一條管時，管裡的流量就是泵送出的流量', () => {
     const sim = build([PU, RV, G1], base);

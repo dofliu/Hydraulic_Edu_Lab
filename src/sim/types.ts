@@ -18,7 +18,8 @@ export type Kind =
   | 'counterbalance' // 配衡閥（外部先導式，含單向閥旁路）
   | 'sequence' // 順序閥（內部先導式，含外洩口 T 與單向閥旁路）
   | 'reducing' // 減壓閥（常開型，內部先導感測二次側 B，含外洩口 T 與單向閥旁路）
-  | 'accumulator'; // 蓄壓器（氣囊式，含手動洩壓閥）
+  | 'accumulator' // 蓄壓器（氣囊式，含手動洩壓閥）
+  | 'sol42'; // 單電磁 4/2 方向閥，彈簧復歸（線圈 Y1）
 
 /** 4/3 閥的中位：全閉、卸載（P 通 T）、全通、浮動（A、B 通 T） */
 export type Centre = 'closed' | 'tandem' | 'open' | 'float';
@@ -70,12 +71,42 @@ export interface Load {
   contactK?: number;
 }
 
+/** 24V DC 電氣油壓控制設定：按鈕、繼電器自保持、極限開關自動復歸 */
+export interface ElectroConfig {
+  /** 受線圈 Y1 控制的電磁方向閥 id */
+  valve: string;
+  /** 裝設極限開關 LS1/LS2 的油壓缸 id */
+  cyl: string;
+  /** 原點極限開關 LS1 觸發位置（mm，預設 2） */
+  ls1At?: number;
+  /** 終點極限開關 LS2 觸發位置（mm，預設 stroke - 2） */
+  ls2At?: number;
+  /** K1 常開自保持接點設定鍵（0 = 未接／寸動，1 = 已接／自保持） */
+  latchKey: string;
+  /** LS2 常閉接點設定鍵（0 = 未接，1 = 已接／自動復歸） */
+  limitKey: string;
+}
+
+export interface ElectroState {
+  s1: boolean;
+  s0: boolean;
+  k1: boolean;
+  y1: boolean;
+  ls1: boolean;
+  ls2: boolean;
+  hasLatch: boolean;
+  hasLimit: boolean;
+  cyl: string;
+}
+
 export interface Circuit {
   comps: Comp[];
   hoses: Hose[];
   /** 學生調過的設定值，以元件 id 為鍵 */
   settings: Record<string, number>;
   loads: Record<string, Load>;
+  /** 選用的電氣油壓控制迴路（24V DC 繼電器與極限開關） */
+  electro?: ElectroConfig;
 }
 
 export const BAR = 1e5;
@@ -91,6 +122,7 @@ export const PORTS: Record<Kind, readonly string[]> = {
   dcv32: ['P', 'T', 'A'],
   dcv42: ['P', 'T', 'A', 'B'],
   dcv43: ['P', 'T', 'A', 'B'],
+  sol42: ['P', 'T', 'A', 'B'],
   cyl: ['A', 'B'],
   cyl1: ['A'],
   check: ['A', 'B'],

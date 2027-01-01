@@ -25,6 +25,11 @@ export interface RigState {
   seqOpen?: boolean;
   accOil?: number;
   accBar?: number;
+  /** 電氣油壓極限開關與繼電器狀態 */
+  ls1?: boolean;
+  ls2?: boolean;
+  k1?: boolean;
+  y1?: boolean;
   /** 系統壓力、缸兩側壓力（bar） */
   bar: number;
   barA: number;
@@ -164,11 +169,29 @@ function slide(s: RigState): Iso {
     g.tag(ax, ay, 2.8, -48, -46, `${n0(accP)} bar`, accP > 2, accP > 40 ? 'ok' : 'info');
     g.tag(ax, ay, 1.6, 56, 16, tr('存油 {0} L', (s.accOil ?? 0).toFixed(2)), (s.accOil ?? 0) > 0.05, 'info');
   }
+  if (s.variant === 'electro') {
+    // 24V DC 電控箱與 Y1/K1 指示燈塔
+    g.box(1.1, 0.3, 0, 1.2, 0.8, 1.5, '#3E515E');
+    g.box(1.3, 0.5, 1.5, 0.35, 0.35, 0.25, s.k1 ? '#19C37D' : '#65737C');
+    g.cyl('z', 1.9, 0.7, 1.5, 0.16, 0.42, s.y1 ? '#FFD166' : '#5E6B74', { n: 10 });
+    // 原點極限開關 LS1 與終點極限開關 LS2（滾輪感測器座）
+    g.box(4.85, 3.65, 0.7, 0.42, 0.38, 0.52, s.ls1 ? '#19C37D' : '#4C5A64');
+    g.cyl('z', 5.06, 3.84, 1.22, 0.11, 0.18, s.ls1 ? '#A7FFE0' : C.silver, { n: 8 });
+    g.box(8.15, 3.65, 0.7, 0.42, 0.38, 0.52, s.ls2 ? '#19C37D' : '#4C5A64');
+    g.cyl('z', 8.36, 3.84, 1.22, 0.11, 0.18, s.ls2 ? '#A7FFE0' : C.silver, { n: 8 });
+    g.tag(1.9, 0.7, 1.92, -32, -48, s.y1 ? tr('Y1 得電') : tr('Y1 斷電'), Boolean(s.y1), s.y1 ? 'ok' : 'info');
+    g.tag(5.06, 3.84, 1.4, -22, 48, s.ls1 ? tr('LS1 觸發') : 'LS1', Boolean(s.ls1), s.ls1 ? 'ok' : 'info');
+    g.tag(8.36, 3.84, 1.4, 38, 46, s.ls2 ? tr('LS2 觸發') : 'LS2', Boolean(s.ls2), s.ls2 ? 'ok' : 'info');
+  }
   pack(g, 0.4, 3.8, s);
   const moving = Math.abs(s.mmps) > 2;
   g.tag(tx + 0.85, 3.2, 1.9, 40, -52, moving ? `${n0(Math.abs(s.mmps))} mm/s` : `${n0(s.mm)} mm`, moving, s.cav ? 'warn' : 'ok');
-  g.tag(2.4, 3.02, 1.3, -40, 44, tr('A 側 {0} bar', n0(s.barA)), s.barA > 1, 'ok');
-  g.tag(3.6, 2.18, 1.6, 10, -58, tr('B 側 {0} bar', n0(s.barB)), s.barB > 1, 'ok');
+  if (s.variant !== 'electro') {
+    g.tag(2.4, 3.02, 1.3, -40, 44, tr('A 側 {0} bar', n0(s.barA)), s.barA > 1, 'ok');
+    g.tag(3.6, 2.18, 1.6, 10, -58, tr('B 側 {0} bar', n0(s.barB)), s.barB > 1, 'ok');
+  } else {
+    g.tag(2.4, 3.02, 1.3, -46, 46, tr('A 側 {0} bar', n0(s.barA)), s.barA > 1, 'ok');
+  }
   return g;
 }
 

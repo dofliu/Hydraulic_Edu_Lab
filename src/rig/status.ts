@@ -51,6 +51,30 @@ export function statusOf(ex: Exercise, sim: Sim): Verdict {
     }
   }
 
+  if (ex.rig.variant === 'electro') {
+    const el = sim.electroState();
+    if (!sim.pumpOn) return ['off', tr('泵停著。接好油管並確認繼電器接線後按「啟動」。')];
+    if (el) {
+      if (el.y1 && Math.abs(v) > 2) {
+        return [
+          'on',
+          el.hasLatch
+            ? tr('Y1 得電（自保持）：滑台伸出中 {0} mm/s（{1} mm）', n0(Math.abs(v)), n0(x))
+            : tr('Y1 得電（寸動）：滑台伸出中 {0} mm/s（{1} mm）', n0(Math.abs(v)), n0(x)),
+        ];
+      }
+      if (el.y1 && x >= full - 2.5) {
+        return ['warn', tr('已到達終點 {0} mm，但 LS2 未切斷：Y1 持續通電、溢流閥在 {1} bar 發熱', n0(x), n0(pP))];
+      }
+      if (!el.y1 && Math.abs(v) > 2) {
+        return ['on', tr('Y1 斷電彈簧復歸：自動縮回中 {0} mm/s（{1} mm）', n0(Math.abs(v)), n0(x))];
+      }
+      if (!el.y1 && el.ls1) {
+        return ['on', tr('已回到原點（LS1 觸發），按下 START 啟動單次自動行程')];
+      }
+    }
+  }
+
   if (ex.rig.variant === 'reducing') {
     const p1 = sim.bar(`${cy}.A`);
     if (!sim.pumpOn) return ['off', tr('泵停著。接好油管後按「啟動」。')];

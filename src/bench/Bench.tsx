@@ -91,14 +91,18 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
     return el?.getAttribute('data-port') ?? null;
   };
 
-  const liveOf = (c: Comp): Live => ({
-    pump: sim.pumpOn,
-    spool: sim.spool(c.id),
-    frac: c.kind === 'cyl' || c.kind === 'cyl1' ? sim.mm(c.id) / Math.max(1, sim.strokeMm(c.id)) : 0,
-    bar: Object.fromEntries(PORTS[c.kind].map((port) => [port, sim.bar(`${c.id}.${port}`)])),
-    flow: sim.lpm(c.id),
-    load: loads[c.id]?.force ?? 0,
-  });
+  const liveOf = (c: Comp): Live => {
+    const elState = sim.electroState();
+    return {
+      pump: sim.pumpOn,
+      spool: sim.spool(c.id),
+      frac: c.kind === 'cyl' || c.kind === 'cyl1' ? sim.mm(c.id) / Math.max(1, sim.strokeMm(c.id)) : 0,
+      bar: Object.fromEntries(PORTS[c.kind].map((port) => [port, sim.bar(`${c.id}.${port}`)])),
+      flow: sim.lpm(c.id),
+      load: loads[c.id]?.force ?? 0,
+      energized: c.kind === 'sol42' ? Boolean(elState?.y1) : undefined,
+    };
+  };
 
   const value = (c: Comp): string => {
     switch (c.kind) {
@@ -255,7 +259,7 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
         const b = bounds(c);
         const text = value(c);
         // 名稱放在不會被油管蓋住的那一側
-        const valve = c.kind === 'dcv43' || c.kind === 'dcv42' || c.kind === 'dcv32';
+        const valve = c.kind === 'dcv43' || c.kind === 'dcv42' || c.kind === 'dcv32' || c.kind === 'sol42';
         const where = c.label ?? (c.kind === 'gauge' || c.kind === 'pocheck' ? 'above' : c.kind === 'relief' || c.kind === 'counterbalance' || c.kind === 'sequence' || valve ? 'right' : 'below');
         const side = where === 'left' || where === 'right';
         const x = where === 'left' ? b.x0 - 9 : where === 'right' ? b.x1 + 9 : (b.x0 + b.x1) / 2;
@@ -274,6 +278,32 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
           </g>
         );
       })}
+
+      {(() => {
+        const elState = sim.electroState();
+        if (!elState) return null;
+        const cylComp = comps.find((c) => c.id === elState.cyl);
+        if (!cylComp) return null;
+        const ls1X = cylComp.x + 106;
+        const ls2X = cylComp.x + 200;
+        const markerY = cylComp.y + 30;
+        const renderLS = (x: number, tag: string, on: boolean, wired: boolean) => (
+          <g key={tag} transform={`translate(${x},${markerY})`} pointerEvents="none" opacity={wired ? 1 : 0.45}>
+            <line x1={0} y1={-16} x2={0} y2={-6} stroke={on ? '#19C37D' : '#9EB3C2'} strokeWidth={2} strokeDasharray="3 2" />
+            <circle cx={0} cy={-2} r={7} fill={on ? '#19C37D' : '#F3F5F2'} stroke={on ? '#0C7550' : '#1F2A33'} strokeWidth={2} />
+            <circle cx={0} cy={-2} r={2.2} fill={on ? '#FFFFFF' : '#1F2A33'} />
+            <text x={0} y={19} textAnchor="middle" fill={on ? '#52E8C8' : '#E2EBF0'} fontSize={12} fontWeight={700} fontFamily="var(--mono)">
+              {tag}
+            </text>
+          </g>
+        );
+        return (
+          <g className="bn-ls-markers">
+            {renderLS(ls1X, 'LS1', elState.ls1, true)}
+            {renderLS(ls2X, 'LS2', elState.ls2, elState.hasLimit)}
+          </g>
+        );
+      })()}
 
       {picked && pickA && pickB && (
         <g

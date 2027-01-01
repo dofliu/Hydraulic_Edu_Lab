@@ -10,11 +10,12 @@ export const UNITS: { id: UnitId; title: string; text: string }[] = [
   { id: 'C', title: tr('速度控制'), text: tr('速度由流量決定。節流閥裝在進油還是回油，遇到會自己往下掉的負載差很多。') },
   { id: 'D', title: tr('負載保持'), text: tr('滑軸閥一定會內漏。要讓負載長時間停住不下滑，得靠閥座式的閥。') },
   { id: 'E', title: tr('壓力控制'), text: tr('用壓力閥調配各支路的壓力：配衡防墜、順序動作、減壓夾緊與蓄壓保壓。') },
+  { id: 'F', title: tr('電氣油壓'), text: tr('用按鈕、繼電器自保持與極限開關控制電磁方向閥，踏入自動化迴路的第一步。') },
 ];
 
 /** 之後要做的單元，先列在首頁讓老師與學生知道課程的全貌 */
 export const PLANNED: { title: string; items: string[] }[] = [
-  { title: tr('電氣油壓'), items: [tr('電磁閥與極限開關'), tr('單一循環與連續往復'), tr('兩支缸的順序動作'), tr('用 PLC 控制油壓')] },
+  { title: tr('電氣油壓'), items: [tr('單一循環與連續往復'), tr('兩支缸的順序動作'), tr('用 PLC 控制油壓')] },
   { title: tr('故障診斷'), items: [tr('壓力上不去'), tr('缸不動或太慢'), tr('負載下滑'), tr('油溫過高')] },
   { title: tr('綜合案例'), items: [tr('油壓沖床'), tr('堆高機升降'), tr('夾緊與鑽孔'), tr('風力機的油壓變槳與煞車')] },
 ];
@@ -1722,5 +1723,194 @@ const E04: Exercise = {
   ],
 };
 
-export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01, E01, E02, E03, E04];
+const F01: Exercise = {
+  id: 'F-01',
+  unit: 'F',
+  title: tr('電磁閥與極限開關'),
+  brief: tr('用按鈕與線圈取代手把，結合繼電器自保持（K1）與終點極限開關（LS2）完成自動復歸。'),
+  story: tr(
+    '自動化產線的操作員不會一直按著手把等油壓缸走完全程。本題把 4/2 方向閥換成「單電磁彈簧復歸閥（線圈 Y1）」，並加上 24V DC 電氣控制迴路：短按一下 START 按鈕（S1），繼電器 K1 透過自保持接點維持 Y1 通電，推動 1500 N 滑台前進；到達 200 mm 終點撞開極限開關 LS2（常閉接點）後，K1 自動斷電、彈簧復歸讓滑台自動退回原點，中途也能隨時按下 STOP（S0）急停復歸。'
+  ),
+  goals: [
+    tr('把 4/2 單電磁閥的 A、B 口接到油壓缸的 A、B 口'),
+    tr('接上繼電器 K1 常開自保持接點（短按 S1 放開後仍持續伸出）'),
+    tr('接上終點極限開關 LS2 常閉接點（伸到 200 mm 自動斷電復歸）'),
+    tr('確認按下常閉 STOP（S0）時能立即中斷動作並退回原點'),
+  ],
+  notes: [
+    tr('自保持（Latching）：在常開按鈕 S1 兩端並聯繼電器 K1 的常開接點。短按 S1 得電後，即使放開按鈕，電流仍經由 K1 接點持續維持線圈。'),
+    tr('極限開關 LS2 常閉接點：串聯在 K1 線圈迴路中。行程到達 198～200 mm 機械撞開 LS2，切斷 K1 與電磁鐵 Y1，閥芯由彈簧復歸自動縮回。'),
+    tr('1500 N 滑動阻力除以伸出面積 8.04 cm² 約需 18.7 bar（速度 ≈ 82 mm/s）；除以縮回面積 4.90 cm² 約需 30.6 bar（速度 ≈ 135 mm/s），平穩無氣蝕。'),
+    tr('4/2 彈簧復歸閥停在原點時，泵會對 B 口加壓並由溢流閥 50 bar 洩油（約 0.33 kW 發熱）；實務長時間待機常改搭卸載閥或 4/3 中位卸載。'),
+  ],
+  size: [820, 620],
+  comps: [
+    PU(360, 520),
+    { ...RV(170, 480, 50), label: 'left' },
+    { ...G1(170, 350), label: 'left' },
+    TK(170, 566),
+    { id: 'V1', kind: 'sol42', x: 380, y: 360, name: tr('4/2 單電磁閥'), label: 'right' },
+    { id: 'CY', kind: 'cyl', x: 380, y: 150, name: tr('油壓缸'), bore: 32, rod: 20, stroke: 200, label: 'above' },
+  ],
+  fixed: [...SUPPLY_T, h('PU.P', 'V1.P'), h('V1.T', 'PU.T')],
+  loads: { CY: { force: 0, friction: 1500 } },
+  electro: { valve: 'V1', cyl: 'CY', ls1At: 2, ls2At: 198, latchKey: 'K1', limitKey: 'LS2' },
+  rig: { kind: 'slide', cyl: 'CY', variant: 'electro' },
+  levers: {},
+  knobs: ['RV'],
+  steps: (): Step[] => [
+    {
+      name: tr('啟動泵，確認初始待機狀態（未按 START）'),
+      act: { pump: true },
+      run: 0.5,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        const es = m.sim.electroState();
+        return [
+          need(!m.fault, tr('系統壓力正常無超壓'), tr('系統超壓跳脫：請檢查溢流閥與回油管')),
+          need(
+            c.to < 5,
+            tr('待機時滑台穩停原點（{0} mm），原點極限開關 LS1 已觸發', f0(c.to)),
+            tr('還沒按 START 按鈕，缸就自己伸出了（{0} mm）：方向閥的 A、B 管路接反了（V1.A 應接 CY.A，V1.B 應接 CY.B）', f0(c.to))
+          ),
+          need(Boolean(es?.ls1), tr('LS1 感測器確認滑台在原點'), tr('LS1 未觸發：請確認油壓缸可順利縮回原點')),
+        ];
+      },
+    },
+    {
+      name: tr('短按 START 按鈕（S1）0.25 秒'),
+      act: { cmd: { S1: 1 } },
+      run: 0.25,
+    },
+    {
+      name: tr('放開 START 按鈕，驗證 K1 自保持持續伸出'),
+      act: { cmd: { S1: 0 } },
+      run: 1.5,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        const es = m.sim.electroState();
+        const p = m.p('PU.P').end;
+        if (!es?.hasLatch) {
+          return [
+            need(
+              false,
+              '',
+              tr('放開 START 按鈕後繼電器 K1 立即斷電，缸只走到 {0} mm 就退回：請接上 K1 常開自保持接點（並聯在 S1 兩端）', f0(c.to))
+            ),
+          ];
+        }
+        if (c.to < 10) {
+          return [
+            need(
+              false,
+              '',
+              p < 22
+                ? tr('推不動 1500 N 負載（泵壓僅 {0} bar，負載需約 19 bar）：請將溢流閥 RV 調至 50 bar', f0(p))
+                : tr('油壓缸沒有伸出：請檢查 V1.A → CY.A 與 V1.B → CY.B 油管是否接妥')
+            ),
+          ];
+        }
+        return [
+          need(!m.fault, tr('伸出過程無超壓'), tr('系統超壓跳脫')),
+          need(
+            c.to > 90 && Boolean(es?.y1),
+            tr('K1 自保持成功！線圈 Y1 持續得電推動滑台至 {0} mm（速度 {1} mm/s）', f0(c.to), f0(c.speed)),
+            tr('滑台未持續伸出（目前 {0} mm）：請檢查溢流閥設定與 K1 自保持接線', f0(c.to))
+          ),
+        ];
+      },
+    },
+    {
+      name: tr('到達 200 mm 終點，驗證 LS2 自動斷電復歸'),
+      run: 3.0,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        const es = m.sim.electroState();
+        const p = m.p('PU.P').end;
+        if (c.to > 190 && es?.y1) {
+          return [
+            need(
+              false,
+              '',
+              tr('缸伸到 {0} mm 卻沒有自動復歸，線圈 Y1 持續通電、溢流閥在 {1} bar 發熱：請接上極限開關 LS2 常閉接點', f0(c.to), f0(p))
+            ),
+          ];
+        }
+        if (c.to > 190) {
+          return [need(false, '', tr('缸到了終點卻沒有縮回（目前 {0} mm）：請檢查 V1.B 與回油管路', f0(c.to)))];
+        }
+        return [
+          need(!m.fault, tr('自動復歸過程無超壓'), tr('系統超壓跳脫')),
+          need(
+            c.to < 3 && !es?.y1 && Boolean(es?.ls1),
+            tr('LS2 撞開後 K1、Y1 自動斷電，彈簧復歸使滑台回到原點（{0} mm）', f0(c.to)),
+            tr('滑台未完全回到原點（目前 {0} mm）：請檢查 V1.B 與溢流閥設定', f0(c.to))
+          ),
+        ];
+      },
+    },
+    {
+      name: tr('中途再按 START（S1）啟動伸出'),
+      act: { cmd: { S1: 1 } },
+      run: 0.25,
+    },
+    {
+      name: tr('放開 START 讓滑台伸至行程中段'),
+      act: { cmd: { S1: 0 } },
+      run: 0.8,
+    },
+    {
+      name: tr('按下 STOP（S0）驗證急停立即復歸'),
+      act: { cmd: { S0: 1 } },
+      run: 1.5,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        const es = m.sim.electroState();
+        return [
+          need(
+            c.from > 40 && c.to < 3 && !es?.k1,
+            tr('按下常閉 STOP（S0）立即切斷自保持，滑台從 {0} mm 安全退回原點', f0(c.from)),
+            tr('STOP（S0）未能立即中斷並復歸（起點 {0} mm → 終點 {1} mm）', f0(c.from), f0(c.to))
+          ),
+        ];
+      },
+    },
+  ],
+  solution: {
+    hoses: [h('V1.A', 'CY.A'), h('V1.B', 'CY.B')],
+    settings: { RV: 50, K1: 1, LS2: 1 },
+  },
+  guide: [
+    {
+      text: tr('單電磁閥的 A 口接到油壓缸無桿腔 CY.A'),
+      why: tr('Y1 線圈得電切換閥芯後，高壓油從 V1.A 注入頭側推動滑台伸出。'),
+      focus: ['V1.A', 'CY.A'],
+      done: (c) => c.joined('V1.A', 'CY.A'),
+    },
+    {
+      text: tr('單電磁閥的 B 口接到油壓缸有桿腔 CY.B'),
+      why: tr('Y1 斷電時彈簧復歸至 P → B，壓力油推動活塞縮回原點。'),
+      focus: ['V1.B', 'CY.B'],
+      done: (c) => c.joined('V1.B', 'CY.B'),
+    },
+    {
+      text: tr('接上「K1 自保持」常開接點（並聯在 S1 兩端）'),
+      why: tr('沒有自保持只能寸動；接上後短按 START 放開，Y1 仍會持續得電推進。'),
+      done: (c) => c.setting('K1') > 0,
+    },
+    {
+      text: tr('接上「LS2 復歸」常閉接點（串聯進 K1 線圈）'),
+      why: tr('滑台到達 200 mm 終點撞開 LS2，自動切斷 K1 與 Y1 讓油壓缸彈簧復歸。'),
+      done: (c) => c.setting('LS2') > 0,
+    },
+    {
+      text: tr('確認溢流閥 50 bar，啟動泵後短按 START S1 觀察自動往返'),
+      why: tr('亦可中途按下 STOP S0 測試緊急復歸。'),
+      done: (c) => c.setting('RV') >= 45 && c.setting('RV') <= 55 && (c.pumpOn || c.passed),
+    },
+    checkStep,
+  ],
+};
+
+export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01, E01, E02, E03, E04, F01];
 export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id);
