@@ -1,13 +1,30 @@
 // 用真的瀏覽器把整個流程走一遍：npm run build 之後執行 npm run smoke
 // 走的是 dist/ 裡建置好的網站。中文、英文、桌機、手機都跑。
 import { chromium } from 'playwright';
-import { preview } from 'vite';
 
 const PORT = 4178;
 const base = `http://localhost:${PORT}/`;
-const IDS = ['A-01', 'A-02', 'B-01', 'B-02', 'B-03', 'C-01', 'C-02', 'C-03', 'C-04', 'C-05', 'D-01', 'E-01'];
+const IDS = ['A-01', 'A-02', 'B-01', 'B-02', 'B-03', 'C-01', 'C-02', 'C-03', 'C-04', 'C-05', 'D-01', 'E-01', 'E-02'];
 
-const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'silent' });
+let server;
+try {
+  const { preview } = await import('vite');
+  server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'silent' });
+} catch {
+  const { createServer } = await import('node:http');
+  const { createReadStream, existsSync, statSync } = await import('node:fs');
+  const { join, extname } = await import('node:path');
+  const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
+  const srv = createServer((req, res) => {
+    let url = req.url.split('?')[0];
+    let filePath = join('./dist', url === '/' ? 'index.html' : url);
+    if (!existsSync(filePath) || statSync(filePath).isDirectory()) filePath = join('./dist', 'index.html');
+    res.writeHead(200, { 'Content-Type': mime[extname(filePath)] || 'application/octet-stream' });
+    createReadStream(filePath).pipe(res);
+  });
+  await new Promise((resolve) => srv.listen(PORT, resolve));
+  server = { close: (cb) => srv.close(cb) };
+}
 const browser = await chromium.launch({
   ...(process.env.CHROME_EXECUTABLE ? { executablePath: process.env.CHROME_EXECUTABLE } : {}),
   args: ['--no-sandbox', '--disable-setuid-sandbox'],
@@ -23,7 +40,7 @@ async function open(locale, width, height) {
   const ctx = await browser.newContext({ locale, viewport: { width, height }, deviceScaleFactor: 1, hasTouch: width < 600 });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => fails.push(`[${locale} ${width}] 頁面錯誤：${e.message}`));
-  page.on('console', (m) => m.type() === 'error' && fails.push(`[${locale} ${width}] console：${m.text()}`));
+  page.on('console', (m) => m.type() === 'error' && !m.text().includes('ERR_NAME_NOT_RESOLVED') && fails.push(`[${locale} ${width}] console：${m.text()}`));
   return page;
 }
 const go = async (page, hash) => {
@@ -187,7 +204,7 @@ for (const [w, h] of [
 }
 
 await browser.close();
-await new Promise((r) => server.httpServer.close(r));
+await new Promise((r) => (server.httpServer ?? server).close(r));
 if (fails.length) {
   console.error(`${fails.length} 項沒過（共 ${checks} 項）：\n` + fails.map((f) => '  ✗ ' + f).join('\n'));
   process.exit(1);

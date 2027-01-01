@@ -2,7 +2,7 @@
 import { tr } from '../i18n';
 import type { Step } from '../sim/check';
 import type { Comp } from '../sim/types';
-import { CB, FEED, G1, PU, RV, SUPPLY, SUPPLY_T, TK, f0, f1, h, need, note, type Exercise, type UnitId } from './types';
+import { CB, FEED, G1, PU, RV, SEQ, SUPPLY, SUPPLY_T, TK, f0, f1, h, need, note, type Exercise, type UnitId } from './types';
 
 export const UNITS: { id: UnitId; title: string; text: string }[] = [
   { id: 'A', title: tr('動力與壓力'), text: tr('泵只負責送油，壓力是負載頂出來的。先學會用溢流閥把壓力關在安全範圍裡。') },
@@ -14,7 +14,7 @@ export const UNITS: { id: UnitId; title: string; text: string }[] = [
 
 /** 之後要做的單元，先列在首頁讓老師與學生知道課程的全貌 */
 export const PLANNED: { title: string; items: string[] }[] = [
-  { title: tr('壓力控制'), items: [tr('順序閥：先夾緊再加工'), tr('減壓閥：一個泵兩種壓力'), tr('蓄壓器：保壓與緊急動力')] },
+  { title: tr('壓力控制'), items: [tr('減壓閥：一個泵兩種壓力'), tr('蓄壓器：保壓與緊急動力')] },
   { title: tr('電氣油壓'), items: [tr('電磁閥與極限開關'), tr('單一循環與連續往復'), tr('兩支缸的順序動作'), tr('用 PLC 控制油壓')] },
   { title: tr('故障診斷'), items: [tr('壓力上不去'), tr('缸不動或太慢'), tr('負載下滑'), tr('油溫過高')] },
   { title: tr('綜合案例'), items: [tr('油壓沖床'), tr('堆高機升降'), tr('夾緊與鑽孔'), tr('風力機的油壓變槳與煞車')] },
@@ -1213,5 +1213,177 @@ const E01: Exercise = {
   ],
 };
 
-export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01, E01];
+const E02: Exercise = {
+  id: 'E-02',
+  unit: 'E',
+  title: tr('順序閥：先夾緊再加工'),
+  brief: tr('雙缸系統以順序閥設定開啟壓力，夾緊達到壓力後加工缸才伸出。'),
+  story: tr(
+    '自動化夾具與鑽孔加工站中，工件必須先被夾緊缸（C1）牢牢夾持達到設定夾緊力（壓力攀升至 35 bar 以上），鑽孔進給缸（C2）才能前進加工，避免工件在未夾緊時被旋轉刀具打飛。加工完畢後，換向閥切換縮回，兩缸需藉由順序閥內部單向閥旁通，迅速退回原點。'
+  ),
+  goals: [
+    tr('主進油路同時接夾緊缸 C1.A 與順序閥進口 SEQ.A'),
+    tr('順序閥出口 SEQ.B 接鑽孔進給缸 C2.A，外洩口 SEQ.T 必須接回油箱'),
+    tr('方向閥 B 口接回兩缸有桿腔（C1.B 與 C2.B）'),
+    tr('設定溢流閥 55 bar、順序閥 35 bar'),
+    tr('手把切至「進給」：夾緊缸先伸出夾住工件，壓力達到 35 bar 後鑽孔缸才開始伸出'),
+    tr('手把切至「縮回」：兩缸順利退回原點'),
+  ],
+  notes: [
+    tr('順序閥是壓力控制閥的一種，進口先導感知壓力，達到調定值時閥芯打開，讓次級支路通油。'),
+    tr('順序閥出口接有執行元件（C2），出口壓力可能很高，因此先導彈簧腔必須由獨立的外洩口（T 口）直接接回油箱，若未接或堵塞會造成液壓鎖死無法開啟。'),
+    tr('反向油流藉由並聯的單向閥自由旁通，使鑽孔缸縮回時不需克服順序閥彈簧阻力。'),
+    tr('系統主溢流閥設定（55 bar）必須高於順序閥設定（35 bar），否則順序閥永遠無法穩定開啟。'),
+  ],
+  size: [860, 620],
+  comps: [
+    PU(240, 520),
+    { ...RV(100, 480, 55), label: 'left' },
+    G1(100, 350),
+    TK(100, 566),
+    { id: 'V1', kind: 'dcv43', centre: 'closed', x: 240, y: 390, name: tr('4/3 閥'), label: 'left' },
+    { id: 'C1', kind: 'cyl', x: 470, y: 150, name: tr('夾緊缸 C1'), bore: 32, rod: 20, stroke: 100, label: 'above' },
+    { ...SEQ(470, 310, 35), label: 'left' },
+    { id: 'TK2', kind: 'tank', x: 470, y: 440, name: tr('油箱') },
+    { id: 'G2', kind: 'gauge', x: 650, y: 310, name: tr('鑽孔壓力錶') },
+    { id: 'C2', kind: 'cyl', x: 720, y: 150, name: tr('鑽孔缸 C2'), bore: 32, rod: 20, stroke: 150, label: 'above' },
+  ],
+  fixed: [...SUPPLY_T, ...FEED],
+  loads: {
+    C1: { force: 80, contactAt: 0.05, contactK: 2000000, friction: 30 },
+    C2: { force: 150, friction: 50 },
+  },
+  rig: { kind: 'clampDrill', cyl: 'C1', cyl2: 'C2' },
+  levers: { V1: { plus: tr('進給（夾緊＋鑽孔）'), minus: tr('縮回原點') } },
+  knobs: ['SEQ', 'RV'],
+  steps: () => [
+    {
+      name: tr('確認溢流閥 55 bar 與順序閥 35 bar'),
+      run: 0.5,
+      expect: (m) => {
+        const setRV = m.sim.settings['RV'] ?? 55;
+        const setSEQ = m.sim.settings['SEQ'] ?? 35;
+        return [
+          need(!m.fault, tr('系統無超壓'), tr('系統超壓跳脫')),
+          need(setRV >= 50 && setRV <= 60, tr('主溢流閥設定 55 bar 正常'), tr('主溢流閥設定不符（目標 55 bar，目前 {0} bar）', f0(setRV))),
+          need(setSEQ >= 30 && setSEQ <= 40, tr('順序閥設定 35 bar 正常'), tr('順序閥設定不符（目標 35 bar，目前 {0} bar）', f0(setSEQ))),
+          need(setRV > setSEQ + 10, tr('溢流閥壓力高於順序閥，壓差充裕'), tr('溢流閥設定過低，必須高於順序閥 10 bar 以上')),
+        ];
+      },
+    },
+    {
+      name: tr('手把推到「進給」：夾緊缸先動作並接觸工件'),
+      act: { pump: true, cmd: { V1: 1 } },
+      run: 0.7,
+      expect: (m) => {
+        const c1 = m.cyl('C1');
+        const c2 = m.cyl('C2');
+        const p1A = m.p('C1.A').end;
+        return [
+          need(!m.fault, tr('系統壓力正常'), tr('系統超壓跳脫：檢查順序閥或管路')),
+          need(c1.to >= 48, tr('夾緊缸 C1 先伸出接觸工件（目前 {0} mm）', f0(c1.to)), tr('夾緊缸 C1 未能順利伸出')),
+          need(
+            c2.to < 10,
+            tr('順序閥有效阻斷：鑽孔缸 C2 尚未動作（目前 {0} mm）', f0(c2.to)),
+            tr('鑽孔缸提早前進（{0} mm）：工件未夾緊就開始加工，可能發生工件飛出危險！檢查順序閥是否未接或設定過低', f0(c2.to))
+          ),
+          need(p1A >= 30, tr('夾緊缸接觸工件建立夾持壓力（{0} bar）', f0(p1A)), tr('夾緊缸腔壓不足（{0} bar）', f0(p1A))),
+        ];
+      },
+    },
+    {
+      name: tr('持續進給：順序閥開啟，鑽孔缸前進加工到位'),
+      run: 2.2,
+      expect: (m) => {
+        const c1 = m.cyl('C1');
+        const c2 = m.cyl('C2');
+        const p2A = m.p('C2.A').end;
+        return [
+          need(c1.to >= 49 && c1.to <= 54, tr('夾緊缸持續穩固夾持工件（位置 {0} mm）', f0(c1.to)), tr('夾緊缸夾持位置異常')),
+          need(
+            c2.to >= 140,
+            tr('鑽孔缸 C2 順利伸出鑽孔到位（位置 {0} mm）', f0(c2.to)),
+            tr('鑽孔缸 C2 未能伸出到位（目前 {0} mm）：檢查順序閥是否開啟或外洩口 T 是否接回油箱', f0(c2.to))
+          ),
+          need(p2A > 3.0, tr('鑽孔缸進油壓力正常（{0} bar）', f0(p2A)), tr('鑽孔缸進油壓力不足')),
+        ];
+      },
+    },
+    {
+      name: tr('手把拉到「縮回」：兩缸順利退回原點'),
+      act: { cmd: { V1: -1 } },
+      run: 2.0,
+      expect: (m) => {
+        const c1 = m.cyl('C1');
+        const c2 = m.cyl('C2');
+        return [
+          need(c1.to <= 5, tr('夾緊缸 C1 順利縮回原點（位置 {0} mm）', f0(c1.to)), tr('夾緊缸未能縮回原點')),
+          need(c2.to <= 5, tr('鑽孔缸 C2 經單向閥旁通順利縮回原點（位置 {0} mm）', f0(c2.to)), tr('鑽孔缸未能縮回：檢查順序閥單向閥旁通方向')),
+        ];
+      },
+    },
+  ],
+  solution: {
+    hoses: [
+      h('V1.A', 'C1.A'),
+      h('C1.A', 'SEQ.A'),
+      h('SEQ.B', 'C2.A'),
+      h('SEQ.B', 'G2.P'),
+      h('SEQ.T', 'TK2.T'),
+      h('V1.B', 'C1.B'),
+      h('C1.B', 'C2.B'),
+    ],
+    settings: { RV: 55, SEQ: 35 },
+  },
+  guide: [
+    {
+      text: tr('方向閥 A 口接到夾緊缸 C1 的 A 口'),
+      why: tr('主進油路推動夾緊缸伸出夾持工件。'),
+      focus: ['V1.A', 'C1.A'],
+      done: (c) => c.joined('V1.A', 'C1.A'),
+    },
+    {
+      text: tr('夾緊缸 C1.A 分接一條油管到順序閥進口 SEQ.A'),
+      why: tr('順序閥內部先導感知進口壓力；當夾緊缸頂住工件、壓力升高時，順序閥才會開啟。'),
+      focus: ['C1.A', 'SEQ.A'],
+      done: (c) => c.joined('C1.A', 'SEQ.A') || c.joined('V1.A', 'SEQ.A'),
+    },
+    {
+      text: tr('順序閥出口 SEQ.B 接到鑽孔缸 C2 的 A 口'),
+      why: tr('順序閥開啟後，壓力油由此流向鑽孔缸推動進給。'),
+      focus: ['SEQ.B', 'C2.A'],
+      done: (c) => c.joined('SEQ.B', 'C2.A'),
+    },
+    {
+      text: tr('鑽孔壓力錶 G2 接到順序閥出口 SEQ.B'),
+      why: tr('監測鑽孔缸進油壓力與順序閥開啟狀態。'),
+      focus: ['G2.P', 'SEQ.B'],
+      done: (c) => c.joined('G2.P', 'SEQ.B') || c.joined('G2.P', 'C2.A'),
+    },
+    {
+      text: tr('順序閥外洩口 SEQ.T 接回油箱（TK2.T）'),
+      why: tr('順序閥二次側有負載壓力，彈簧腔必須接獨立外洩油管回油箱，否則背壓會導致閥芯液壓鎖死無法開啟！'),
+      focus: ['SEQ.T', 'TK2.T'],
+      done: (c) => c.joined('SEQ.T', 'TK2.T') || c.joined('SEQ.T', 'TK.T') || c.joined('SEQ.T', 'PU.T'),
+    },
+    {
+      text: tr('方向閥 B 口接至兩缸有桿腔（C1.B 與 C2.B）'),
+      why: tr('縮回時壓力油同時送入兩缸有桿腔；C2 的無桿腔回油可經順序閥內部單向閥自由旁通回方向閥 T。'),
+      focus: ['V1.B', 'C1.B'],
+      done: (c) => (c.joined('V1.B', 'C1.B') || c.joined('V1.B', 'C2.B')) && c.joined('C1.B', 'C2.B'),
+    },
+    {
+      text: tr('設定溢流閥 55 bar、順序閥 35 bar'),
+      why: tr('夾緊負載壓力達到 35 bar 順序閥開啟，主系統限壓 55 bar 確保足夠壓差。'),
+      done: (c) => c.setting('RV') >= 50 && c.setting('RV') <= 60 && c.setting('SEQ') >= 30 && c.setting('SEQ') <= 40,
+    },
+    {
+      text: tr('啟動泵，依序測試夾緊、鑽孔與縮回'),
+      done: (c) => c.pumpOn || c.passed,
+    },
+    checkStep,
+  ],
+};
+
+export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01, E01, E02];
 export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id);

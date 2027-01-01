@@ -99,6 +99,7 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
   const focus: PortRef[] = at < ex.guide.length ? (ex.guide[at].focus ?? []) : [];
   const [tone, status] = statusOf(ex, sim);
   const cy = ex.rig.cyl;
+  const cy2 = ex.rig.cyl2;
   const index = EXERCISES.findIndex((e) => e.id === ex.id);
   const next = EXERCISES[index + 1];
 
@@ -129,6 +130,11 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
       frac: cy ? s.mm(cy) / Math.max(1, s.strokeMm(cy)) : 0,
       mm: cy ? s.mm(cy) : 0,
       mmps: cy ? s.mmps(cy) : 0,
+      frac2: cy2 ? s.mm(cy2) / Math.max(1, s.strokeMm(cy2)) : 0,
+      mm2: cy2 ? s.mm(cy2) : 0,
+      mmps2: cy2 ? s.mmps(cy2) : 0,
+      bar2A: cy2 ? s.bar(`${cy2}.A`) : 0,
+      bar2B: cy2 && s.has(`${cy2}.B`) ? s.bar(`${cy2}.B`) : 0,
       bar: s.bar('PU.P'),
       barA: cy ? s.bar(`${cy}.A`) : 0,
       barB: cy && s.has(`${cy}.B`) ? s.bar(`${cy}.B`) : 0,
@@ -136,7 +142,7 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
       load: cy ? Math.abs(ex.loads[cy]?.force ?? 0) : 0,
       fault: Boolean(s.fault),
       cav: cy ? s.cavitated(`${cy}.A`) || s.cavitated(`${cy}.B`) : false,
-      zoom: ex.rig.kind === 'slide' ? 1.12 : 1.3,
+      zoom: ex.rig.kind === 'slide' ? 1.12 : ex.rig.kind === 'clampDrill' ? 1.15 : 1.3,
     };
   };
 

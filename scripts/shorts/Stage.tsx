@@ -165,6 +165,7 @@ const Stage: React.FC = () => {
 
   const { sim, badge } = driver(t);
   const cy = ex.rig.cyl;
+  const cy2 = ex.rig.cyl2;
   const rigState: RigState = {
     kind: ex.rig.kind,
     variant: ex.rig.variant,
@@ -173,14 +174,19 @@ const Stage: React.FC = () => {
     frac: cy ? sim.mm(cy) / Math.max(1, sim.strokeMm(cy)) : 0,
     mm: cy ? sim.mm(cy) : 0,
     mmps: cy ? sim.mmps(cy) : 0,
+    frac2: cy2 ? sim.mm(cy2) / Math.max(1, sim.strokeMm(cy2)) : undefined,
+    mm2: cy2 ? sim.mm(cy2) : undefined,
+    mmps2: cy2 ? sim.mmps(cy2) : undefined,
     bar: sim.bar('PU.P'),
     barA: cy ? sim.bar(`${cy}.A`) : 0,
     barB: cy && sim.has(`${cy}.B`) ? sim.bar(`${cy}.B`) : 0,
+    bar2A: cy2 ? sim.bar(`${cy2}.A`) : undefined,
+    bar2B: cy2 && sim.has(`${cy2}.B`) ? sim.bar(`${cy2}.B`) : undefined,
     relief: sim.lpm('RV'),
     load: cy ? Math.abs(ex.loads[cy]?.force ?? 0) : 0,
     fault: Boolean(sim.fault),
     cav: cy ? sim.cavitated(`${cy}.A`) || sim.cavitated(`${cy}.B`) : false,
-    zoom: ex.rig.kind === 'slide' ? 1.18 : 1.32,
+    zoom: ex.rig.kind === 'clampDrill' ? 1.05 : ex.rig.kind === 'slide' ? 1.18 : 1.32,
   };
 
   const pBar = sim.bar('PU.P');
@@ -306,9 +312,19 @@ const Stage: React.FC = () => {
                   </span>
                 </div>
                 <div className={`sh-kpi ${speed >= 24 ? 'good' : 'amber'}`}>
-                  <span className="sh-kpi-label">{ex.rig.kind === 'ram' ? 'Ram Speed' : ex.rig.kind === 'slide' ? 'Slide Speed' : 'Cylinder Speed'}</span>
+                  <span className="sh-kpi-label">
+                    {ex.rig.kind === 'clampDrill'
+                      ? cy2 && Math.abs(sim.mmps(cy2)) > 2
+                        ? 'Drill Speed'
+                        : 'Clamp Speed'
+                      : ex.rig.kind === 'ram'
+                        ? 'Ram Speed'
+                        : ex.rig.kind === 'slide'
+                          ? 'Slide Speed'
+                          : 'Cylinder Speed'}
+                  </span>
                   <span className="sh-kpi-val">
-                    {speed.toFixed(0)}
+                    {(ex.rig.kind === 'clampDrill' && cy2 && Math.abs(sim.mmps(cy2)) > 2 ? Math.abs(sim.mmps(cy2)) : speed).toFixed(0)}
                     <small>mm/s</small>
                   </span>
                 </div>

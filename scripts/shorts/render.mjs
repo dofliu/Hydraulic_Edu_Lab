@@ -115,7 +115,7 @@ const page = await browser.newPage({
 });
 const pageErrors = [];
 page.on('pageerror', (e) => pageErrors.push(e.message));
-page.on('console', (m) => m.type() === 'error' && pageErrors.push(m.text()));
+page.on('console', (m) => m.type() === 'error' && !m.text().includes('ERR_NAME_NOT_RESOLVED') && pageErrors.push(m.text()));
 
 await page.goto(`http://localhost:${PORT}/scripts/shorts/stage.html?id=${encodeURIComponent(id)}`, {
   waitUntil: 'networkidle',

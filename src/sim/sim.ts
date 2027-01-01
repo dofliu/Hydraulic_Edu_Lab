@@ -32,6 +32,7 @@ const K_POCHECK = 2e-7;
 /** 溢流閥、單向閥打開後，每多 1 Pa 多流多少 */
 const G_RELIEF = 1e-9;
 const G_CB = 1.2e-9;
+const G_SEQ = 1.2e-9;
 const G_CHECK = 5e-10;
 /** 方向閥滑軸的內漏（每個相鄰油口之間） */
 const G_LEAK = 3e-14;
@@ -365,6 +366,20 @@ export class Sim {
         el.s = clamp((p[n[0]] - p[n[1]] - pCrackEff) / (5 * BAR), 0, 1);
         break;
       }
+      case 'sequence': {
+        // 順序閥：內部先導感測一次側 A 口壓力；A 往 B 為受設定壓力與外洩口控制之常閉閥座；B 往 A 為自由回流單向閥
+        // 外洩口 T 必須接回油箱（fixed[n[2]] === 1）；若未接回油箱，彈簧腔液壓閉鎖阻礙閥芯開啟
+        const drained = this.fixed[n[2]] === 1;
+        const pSet = this.setting(el.c) * BAR;
+        const pCrackEff = drained ? pSet + p[n[2]] : P_TRIP;
+        const forward = this.seat(G_SEQ, n[0], n[1], pCrackEff);
+        // 單向閥旁路：B 往 A 自由通過
+        const reverse = this.seat(G_CHECK, n[1], n[0], P_CRACK);
+        el.q = forward - reverse;
+        el.s = clamp((p[n[0]] - pCrackEff) / (5 * BAR), 0, 1);
+        if (drained) this.linear(G_LEAK, n[0], n[2]);
+        break;
+      }
       case 'dcv32':
       case 'dcv42':
       case 'dcv43':
@@ -547,6 +562,7 @@ export class Sim {
         case 'pcflow':
         case 'pocheck':
         case 'counterbalance':
+        case 'sequence':
           through('A', 'B', el.q);
           break;
         case 'cyl':

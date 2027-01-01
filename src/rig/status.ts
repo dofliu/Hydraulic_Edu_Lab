@@ -30,6 +30,27 @@ export function statusOf(ex: Exercise, sim: Sim): Verdict {
   const full = sim.strokeMm(cy);
   const [out, back] = WORDS[ex.rig.kind] ?? WORDS.slide;
   if (sim.cavitated(`${cy}.A`) || sim.cavitated(`${cy}.B`)) return ['warn', tr('負載拖著缸跑（{0} mm/s），油跟不上，缸裡被抽成真空', n0(Math.abs(v)))];
+
+  if (ex.rig.kind === 'clampDrill' && ex.rig.cyl2) {
+    const cy2 = ex.rig.cyl2;
+    const v2 = sim.mmps(cy2);
+    const p1 = sim.bar(`${cy}.A`);
+    const x2 = sim.mm(cy2);
+    if (!sim.pumpOn) return ['off', tr('泵停著。接好油管後按「啟動」。')];
+    if (Math.abs(v) > 2) {
+      return ['on', v > 0 ? tr('夾緊缸前進中，速度 {0} mm/s，壓力 {1} bar', n0(Math.abs(v)), n0(p1)) : tr('雙缸縮回中，速度 {0} mm/s', n0(Math.abs(v)))];
+    }
+    if (Math.abs(v2) > 2) {
+      return ['on', v2 > 0 ? tr('工件已夾緊，順序閥開啟，鑽孔缸進給中（{0} mm/s）', n0(Math.abs(v2))) : tr('鑽孔缸回程中，速度 {0} mm/s', n0(Math.abs(v2)))];
+    }
+    if (x > 48 && x2 > 140) {
+      return ['on', tr('加工完成：工件穩固夾緊（{0} bar），鑽孔到底', n0(p1))];
+    }
+    if (x > 48 && x2 <= 2) {
+      return ['on', tr('工件已夾緊（{0} bar），順序閥待命中', n0(p1))];
+    }
+  }
+
   if (Math.abs(v) > 2) {
     const text = tr('{0}，{1} mm/s，A 側 {2} bar', v > 0 ? out : back, n0(Math.abs(v)), n0(sim.bar(`${cy}.A`)));
     return ['on', sim.pumpOn ? text : tr('{0}（泵停著，是負載在推）', text)];

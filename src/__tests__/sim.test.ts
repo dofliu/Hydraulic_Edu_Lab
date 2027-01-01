@@ -355,6 +355,82 @@ describe('配衡閥', () => {
   });
 });
 
+describe('順序閥（Sequence Valve）物理特性', () => {
+  const V43: Comp = { ...at, id: 'V', kind: 'dcv43', centre: 'closed' };
+  const SEQ: Comp = { ...at, id: 'SEQ', kind: 'sequence', set: 35 };
+  const C1: Comp = { ...at, id: 'C1', kind: 'cyl', stroke: 100 };
+  const C2: Comp = { ...at, id: 'C2', kind: 'cyl', stroke: 150 };
+  const TK: Comp = { ...at, id: 'TK', kind: 'tank' };
+  const seqHoses = [
+    ...base,
+    ...hose(
+      'PU.P-V.P',
+      'V.T-PU.T',
+      'V.A-C1.A',
+      'C1.A-SEQ.A',
+      'SEQ.B-C2.A',
+      'SEQ.T-TK.T',
+      'V.B-C1.B',
+      'V.B-C2.B',
+    ),
+  ];
+
+  it('未達設定壓力（C1 前進中）順序閥關閉；C1 夾緊受阻升壓後順序閥開啟讓 C2 前進', () => {
+    // C1 碰工件在 50 mm 處產生大阻力（夾緊）
+    const loads = {
+      C1: { force: 50, contactAt: 0.05, contactK: 2000000 },
+      C2: { force: 100 },
+    };
+    const sim = build([PU, RV, G1, V43, C1, C2, SEQ, TK], seqHoses, loads, { RV: 50, SEQ: 35 });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+
+    // 0.3 秒：C1 正在前進（輕載，壓力約 2~5 bar < 35 bar），C2 應完全靜止
+    const phase1 = measure(sim, 0.3);
+    expect(phase1.cyl('C1').speed).toBeGreaterThan(40);
+    expect(phase1.cyl('C2').speed).toBeLessThan(1);
+    expect(phase1.p('SEQ.A').avg).toBeLessThan(15);
+
+    // 1.5 秒：C1 已抵達 50 mm 夾緊工件，壓力衝過 35 bar，SEQ 開啟，C2 開始伸出
+    const phase2 = measure(sim, 1.5);
+    expect(phase2.cyl('C1').to).toBeGreaterThan(49);
+    expect(phase2.cyl('C1').to).toBeLessThan(53);
+    expect(phase2.cyl('C2').speed).toBeGreaterThan(30);
+    expect(phase2.p('SEQ.A').end).toBeGreaterThan(35);
+  });
+
+  it('外洩口 T 若未接回油箱，內漏背壓累積阻止順序閥開啟', () => {
+    // 拿掉 SEQ.T-TK.T 油管
+    const noDrainHoses = seqHoses.filter((h) => !(h.a === 'SEQ.T' || h.b === 'SEQ.T'));
+    const loads = {
+      C1: { force: 50, contactAt: 0.05, contactK: 2000000 },
+      C2: { force: 100 },
+    };
+    const sim = build([PU, RV, G1, V43, C1, C2, SEQ, TK], noDrainHoses, loads, { RV: 50, SEQ: 35 });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    const m = measure(sim, 1.5);
+    // C1 到底後，因為 SEQ.T 封死，背壓使 SEQ 閥座無法開啟，C2 完全不動作
+    expect(m.cyl('C1').to).toBeGreaterThan(49);
+    expect(m.cyl('C2').speed).toBeLessThan(1);
+  });
+
+  it('縮回時反向流量走單向閥旁路順暢回程', () => {
+    const loads = { C1: { force: 50 }, C2: { force: 50 } };
+    const sim = build([PU, RV, G1, V43, C1, C2, SEQ, TK], seqHoses, loads, { RV: 50, SEQ: 35 });
+    sim.setPump(true);
+    // 先伸出一段
+    sim.setCmd('V', 1);
+    measure(sim, 2.0);
+    // 再換向縮回
+    sim.setCmd('V', -1);
+    const ret = measure(sim, 0.8);
+    // 兩缸皆順暢縮回（流量由兩缸分流，各約 40~50 mm/s；C2 走 SEQ 旁通單向閥）
+    expect(-ret.cyl('C1').speed).toBeGreaterThan(35);
+    expect(-ret.cyl('C2').speed).toBeGreaterThan(35);
+  });
+});
+
 describe('油管流量', () => {
   it('兩端各只有一條管時，管裡的流量就是泵送出的流量', () => {
     const sim = build([PU, RV, G1], base);

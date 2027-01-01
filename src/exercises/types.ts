@@ -4,7 +4,7 @@ import { P_TRIP, type Fault } from '../sim/sim';
 import { BAR, type Comp, type Hose, type Load, type PortRef } from '../sim/types';
 
 export type UnitId = 'A' | 'B' | 'C' | 'D' | 'E';
-export type RigKind = 'unit' | 'lift' | 'slide' | 'ram';
+export type RigKind = 'unit' | 'lift' | 'slide' | 'ram' | 'clampDrill';
 
 /** 分步引導要看的東西 */
 export interface GuideCtx {
@@ -50,7 +50,7 @@ export interface Exercise {
   /** 已經接好、不能拆的油管 */
   fixed: Hose[];
   loads: Record<string, Load>;
-  rig: { kind: RigKind; cyl?: string; variant?: string };
+  rig: { kind: RigKind; cyl?: string; cyl2?: string; variant?: string };
   /** 可以扳的閥 */
   levers: Record<string, Lever>;
   /** 可以調的元件 */
@@ -88,5 +88,15 @@ export const CB = (x: number, y: number, set = 55, opt?: { rot?: number; flip?: 
   name: tr('配衡閥'),
   set,
   range: [20, 100],
+  ...opt,
+});
+export const SEQ = (x: number, y: number, set = 35, opt?: { rot?: number; flip?: boolean; label?: 'left' | 'right' | 'above' | 'below' }): Comp => ({
+  id: 'SEQ',
+  kind: 'sequence',
+  x,
+  y,
+  name: tr('順序閥'),
+  set,
+  range: [15, 80],
   ...opt,
 });

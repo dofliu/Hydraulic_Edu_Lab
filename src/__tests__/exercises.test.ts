@@ -112,6 +112,11 @@ const WRONG: [string, string, () => Work, string][] = [
   ['E-01', '先導口沒接', () => ({ hoses: without(sol('E-01').hoses, 'CB.X', 'CY.A'), settings: { CB: 55, RV: 70 } }), '先導口 X 未接'],
   ['E-01', '配衡閥設定太低（25 bar）', () => ({ hoses: sol('E-01').hoses, settings: { CB: 25, RV: 70 } }), '氣蝕'],
   ['E-01', '先導口誤接有桿腔（CY.B）', () => ({ hoses: [...without(sol('E-01').hoses, 'CB.X', 'CY.A'), H('CB.X', 'CY.B')], settings: { CB: 55, RV: 70 } }), '氣蝕'],
+  ['E-02', '沒裝順序閥（直聯雙缸）', () => ({ hoses: [H('V1.A', 'C1.A'), H('V1.A', 'C2.A'), H('V1.B', 'C1.B'), H('C1.B', 'C2.B')], settings: { RV: 55, SEQ: 35 } }), '鑽孔缸提早前進'],
+  ['E-02', '順序閥 A、B 口接反', () => ({ hoses: swap(sol('E-02').hoses, 'SEQ.A', 'SEQ.B'), settings: { RV: 55, SEQ: 35 } }), '檢查順序閥單向閥旁通方向'],
+  ['E-02', '外洩口 T 未接回油箱（液壓鎖死）', () => ({ hoses: without(sol('E-02').hoses, 'SEQ.T', 'TK2.T'), settings: { RV: 55, SEQ: 35 } }), '外洩口 T 是否接回油箱'],
+  ['E-02', '順序閥設定不符（15 bar）', () => ({ hoses: sol('E-02').hoses, settings: { RV: 55, SEQ: 15 } }), '目標 35 bar'],
+  ['E-02', '溢流閥設定低於順序閥（30 bar）', () => ({ hoses: sol('E-02').hoses, settings: { RV: 30, SEQ: 35 } }), '必須高於順序閥'],
 ];
 
 describe('典型錯誤', () => {

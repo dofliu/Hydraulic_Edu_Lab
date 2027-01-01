@@ -15,7 +15,8 @@ export type Kind =
   | 'flowctl' // 單向節流閥
   | 'pcflow' // 壓力補償調速閥
   | 'pocheck' // 液控單向閥
-  | 'counterbalance'; // 配衡閥（外部先導式，含單向閥旁路）
+  | 'counterbalance' // 配衡閥（外部先導式，含單向閥旁路）
+  | 'sequence'; // 順序閥（內部先導式，含外洩口 T 與單向閥旁路）
 
 /** 4/3 閥的中位：全閉、卸載（P 通 T）、全通、浮動（A、B 通 T） */
 export type Centre = 'closed' | 'tandem' | 'open' | 'float';
@@ -96,6 +97,7 @@ export const PORTS: Record<Kind, readonly string[]> = {
   pcflow: ['A', 'B'],
   pocheck: ['A', 'B', 'X'],
   counterbalance: ['A', 'B', 'X'],
+  sequence: ['A', 'B', 'T'],
 };
 
 export const ref = (comp: string, port: string): PortRef => `${comp}.${port}`;

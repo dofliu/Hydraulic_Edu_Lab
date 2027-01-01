@@ -254,6 +254,38 @@ export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement
         </g>
       );
     }
+    case 'sequence': {
+      const openRelief = live.flow > 0.05;
+      const openCheck = live.flow < -0.05 ? -3 : 0;
+      const pilotOn = (live.bar.A ?? 0) > 30;
+      return (
+        <g>
+          <rect x={-36} y={-30} width={72} height={60} strokeDasharray="9 3 2 3" strokeWidth={1.2} />
+          {/* 內部先導線：由一次側 A 引出至閥芯推動端 */}
+          <path d="M-22,0 V-12 H-12" strokeDasharray="4 3" stroke={pilotOn ? '#19C37D' : INK} strokeWidth={1.4} />
+          {/* 外洩口 T 引出線 */}
+          <path d="M18,-12 V22 H0 V36" strokeDasharray="4 3" stroke={INK} strokeWidth={1.3} />
+          {/* 主順序閥管路與閥座 */}
+          <path d="M-44,0 H-22 M-22,-12 V14 M22,-12 V14 M22,0 H44" />
+          <circle cx={-22} cy={0} r={2} fill={INK} />
+          <circle cx={22} cy={0} r={2} fill={INK} />
+          <path d="M-22,-12 H-12 M12,-12 H22" />
+          <rect x={-12} y={-22} width={24} height={20} fill="#FFFFFF" />
+          <path
+            d={openRelief ? 'M-12,-12 H7' : 'M-12,-7 H3'}
+            markerEnd="url(#bn-arrow)"
+            stroke={openRelief ? '#19C37D' : INK}
+            strokeWidth={openRelief ? 2.2 : 1.8}
+          />
+          {/* 可調彈簧 */}
+          <path d="M12,-12 l2,-4 l3,8 l3,-8 l2,4" />
+          <path d="M10,-4 L24,-20" markerEnd="url(#bn-arrow)" strokeWidth={1.4} />
+          {/* 單向反向旁通閥 (B -> A 自由回流) */}
+          <path d="M22,14 H10 M10,14 L-1,5 M10,14 L-1,23 M-9,14 H-22" />
+          <circle cx={-2 + openCheck} cy={14} r={5} fill="#FFFFFF" />
+        </g>
+      );
+    }
     default:
       return <g />;
   }

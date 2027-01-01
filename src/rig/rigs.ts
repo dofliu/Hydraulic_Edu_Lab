@@ -15,6 +15,14 @@ export interface RigState {
   frac: number;
   mm: number;
   mmps: number;
+  /** 第二支缸（如雙缸工作站） */
+  frac2?: number;
+  mm2?: number;
+  mmps2?: number;
+  bar2A?: number;
+  bar2B?: number;
+  seqBar?: number;
+  seqOpen?: boolean;
   /** 系統壓力、缸兩側壓力（bar） */
   bar: number;
   barA: number;
@@ -29,12 +37,13 @@ export interface RigState {
   zoom?: number;
 }
 
-export const RIG_THEME: Record<RigKind, Theme> = { unit: T.slate, lift: T.teal, slide: T.yellow, ram: T.dusk };
+export const RIG_THEME: Record<RigKind, Theme> = { unit: T.slate, lift: T.teal, slide: T.yellow, ram: T.dusk, clampDrill: T.yellow };
 export const RIG_NAME: Record<RigKind, string> = {
   unit: tr('動力單元：馬達、泵、油箱、溢流閥與壓力錶'),
   lift: tr('升降台：油壓缸把重物頂起來'),
   slide: tr('滑台：油壓缸推著工作台前進後退'),
   ram: tr('壓床：油壓缸吊著滑塊往下壓'),
+  clampDrill: tr('夾緊與鑽孔工作站：順序閥控制先夾緊、再鑽孔'),
 };
 
 /** 底板加上以畫面中心為準的放大 */
@@ -167,6 +176,88 @@ function ram(s: RigState): Iso {
   return g;
 }
 
+function clampDrill(s: RigState): Iso {
+  const g = stage(RIG_THEME.clampDrill, 10.6, 6.4, 4.8, s.zoom);
+  const clampExt = (s.frac ?? 0) * 1.1;
+  const drillExt = (s.frac2 ?? 0) * 1.6;
+  const moving1 = Math.abs(s.mmps) > 2;
+  const moving2 = Math.abs(s.mmps2 ?? 0) > 2;
+  const clamped = s.mm > 48;
+  const seqOpen = s.barA >= 34;
+
+  // 底座與機台台面
+  g.shade(0.6, 1.2, 9.4, 4.4, 0.8, 0.15);
+  g.box(0.6, 1.2, 0, 9.4, 4.4, 0.7, '#55656E');
+
+  // 工作台與固定夾座 (Anvil / Vise stop)
+  g.box(4.8, 2.2, 0.7, 3.2, 2.4, 0.3, C.silver);
+  g.box(5.2, 4.0, 1.0, 2.2, 0.5, 0.8, C.dark);
+
+  // 工件 (Workpiece)
+  g.box(5.4, 2.9, 1.0, 1.8, 1.0, 0.7, C.wood);
+
+  // 1. 夾緊缸 C1（Y 軸推動夾爪往 +Y 前進）
+  g.box(5.2, 0.4, 0.7, 2.2, 0.6, 0.9, C.dark);
+  g.cyl('y', 6.3, 1.0, 1.3, 0.34, 1.1, C.teal, { n: 12 });
+  g.cyl('y', 6.3, 2.1, 1.3, 0.14, 0.15 + clampExt, '#D5DDE0', { n: 8 });
+  // 夾爪 (Clamp Pad)
+  g.box(5.4, 2.25 + clampExt, 1.0, 1.8, 0.4, 0.7, C.orange);
+
+  // 2. 鑽孔進給缸 C2（X 軸推動主軸機頭往 +X 前進鑽入工件）
+  g.box(0.8, 2.4, 0.7, 3.4, 1.6, 0.2, C.silver);
+  g.cyl('x', 0.8, 3.2, 1.35, 0.36, 1.5, C.teal, { n: 12 });
+  g.cyl('x', 2.3, 3.2, 1.35, 0.15, 0.2 + drillExt, '#D5DDE0', { n: 8 });
+
+  // 鑽孔滑台機頭 (Drill Carriage & Motor)
+  const tx = 2.5 + drillExt;
+  g.box(tx, 2.5, 0.9, 1.3, 1.4, 0.9, C.white);
+  g.cyl('x', tx + 0.2, 3.2, 1.55, 0.26, 0.8, C.ink, { n: 8 });
+  // 鑽夾頭與鑽頭 (Chuck & Drill bit)
+  g.cyl('x', tx + 1.0, 3.2, 1.55, 0.12, 0.3, C.dark, { n: 8 });
+  g.cyl('x', tx + 1.3, 3.2, 1.55, 0.06, 0.7, C.silver, { n: 6 });
+  const drilling = s.pump && moving2 && (s.frac2 ?? 0) > 0.4;
+  if (drilling) {
+    g.dot(tx + 2.0, 3.2, 1.55, 0.18, '#FFFFFF', 0.6 + 0.3 * Math.sin(s.t * 50));
+  }
+
+  // 小型動力單元
+  pack(g, 0.4, 4.8, s);
+
+  // 標籤放置（分開座標，無遮擋）
+  g.tag(
+    6.3,
+    2.25 + clampExt,
+    1.9,
+    45,
+    -40,
+    clamped ? tr('已夾緊 {0} bar', n0(s.barA)) : moving1 ? `${n0(Math.abs(s.mmps))} mm/s` : `${n0(s.mm)} mm`,
+    clamped || moving1,
+    clamped ? 'ok' : 'info'
+  );
+  g.tag(
+    tx + 0.65,
+    2.5,
+    2.1,
+    -40,
+    -45,
+    moving2 ? `${n0(Math.abs(s.mmps2 ?? 0))} mm/s` : `${n0(s.mm2 ?? 0)} mm`,
+    moving2,
+    (s.mm2 ?? 0) > 130 ? 'ok' : 'info'
+  );
+  g.tag(
+    1.8,
+    1.6,
+    1.4,
+    -20,
+    45,
+    seqOpen ? tr('順序閥：導通') : tr('順序閥：35 bar 關閉'),
+    true,
+    seqOpen ? 'ok' : 'info'
+  );
+
+  return g;
+}
+
 export function drawRig(s: RigState): Iso {
   switch (s.kind) {
     case 'unit':
@@ -175,6 +266,8 @@ export function drawRig(s: RigState): Iso {
       return lift(s);
     case 'slide':
       return slide(s);
+    case 'clampDrill':
+      return clampDrill(s);
     default:
       return ram(s);
   }
