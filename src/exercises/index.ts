@@ -1758,7 +1758,7 @@ const F01: Exercise = {
   rig: { kind: 'slide', cyl: 'CY', variant: 'electro' },
   levers: {},
   knobs: ['RV'],
-  steps: () => [
+  steps: (): Step[] => [
     {
       name: tr('啟動泵，確認初始待機狀態（未按 START）'),
       act: { pump: true },
