@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 
 const PORT = 4178;
 const base = `http://localhost:${PORT}/`;
-const IDS = ['A-01', 'A-02', 'B-01', 'B-02', 'B-03', 'C-01', 'C-02', 'C-03', 'C-04', 'C-05', 'D-01', 'E-01', 'E-02', 'E-03', 'E-04'];
+const IDS = ['A-01', 'A-02', 'B-01', 'B-02', 'B-03', 'C-01', 'C-02', 'C-03', 'C-04', 'C-05', 'D-01', 'E-01', 'E-02', 'E-03', 'E-04', 'F-01'];
 
 let server;
 try {
@@ -133,9 +133,10 @@ for (const locale of ['zh-TW', 'en-US']) {
     ok(!(await page.locator('.ws-cheer').isVisible()) && (await page.locator('.ws-result p.no').count()) > 0, `[${locale}] ${id} 沒接完時不能過關`);
     await loadSolution(page);
     await page.locator('.ctl-pump').click();
-    // B-03 有兩顆閥，參考接法用的是第二顆
+    // B-03 有兩顆閥，參考接法用的是第二顆；F-01 使用 PB1 電氣啟動按鈕
     const seg = page.locator('.ctl-seg').nth(id === 'B-03' ? 1 : 0);
-    const lever = (await seg.count()) ? seg.locator('button').first() : page.locator('.ctl-hold').first();
+    const pbStart = page.locator('.ctl-pb-start');
+    const lever = (await seg.count()) ? seg.locator('button').first() : (await pbStart.count()) ? pbStart : page.locator('.ctl-hold').first();
     if (await lever.count()) await lever.click();
     await page.waitForTimeout(700);
     if (id !== 'A-01') {
@@ -170,7 +171,7 @@ for (const locale of ['zh-TW', 'en-US'])
     const page = await open(locale, w, h);
     await go(page, '#home');
     ok((await overflow(page)) <= 0, `[${locale} ${w}] 首頁橫向溢出 ${await overflow(page)}px`);
-    for (const id of ['A-01', 'B-03', 'C-02', 'D-01', 'E-01']) {
+    for (const id of ['A-01', 'B-03', 'C-02', 'D-01', 'E-01', 'F-01']) {
       await go(page, `#${id}`);
       ok((await overflow(page)) <= 0, `[${locale} ${w}] ${id} 實習台分頁橫向溢出 ${await overflow(page)}px`);
       ok(await page.locator('.ws-safety').isVisible(), `[${locale} ${w}] ${id} 安全聲明`);

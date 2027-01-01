@@ -25,6 +25,10 @@ export interface RigState {
   seqOpen?: boolean;
   accOil?: number;
   accBar?: number;
+  /** 電氣油壓（F-01）：極限開關與線圈狀態 */
+  ls2Hit?: boolean;
+  coilOn?: boolean;
+  relayOn?: boolean;
   /** 系統壓力、缸兩側壓力（bar） */
   bar: number;
   barA: number;
@@ -163,6 +167,17 @@ function slide(s: RigState): Iso {
     const accP = s.accBar ?? (s.barA > 10 ? s.barA : s.bar);
     g.tag(ax, ay, 2.8, -48, -46, `${n0(accP)} bar`, accP > 2, accP > 40 ? 'ok' : 'info');
     g.tag(ax, ay, 1.6, 56, 16, tr('存油 {0} L', (s.accOil ?? 0).toFixed(2)), (s.accOil ?? 0) > 0.05, 'info');
+  }
+  if (s.variant === 'electro') {
+    // 終點滾輪極限開關 LS2（安裝在右端行程終點）
+    const hit = Boolean(s.ls2Hit);
+    g.box(9.2, 1.9, 1.6, 0.48, 0.52, 0.72, hit ? C.red : '#3E6C8A');
+    g.cyl('x', 8.92, 2.16, 1.95, 0.14, 0.28, hit ? C.yellow : C.silver, { n: 8 });
+    g.tag(9.44, 2.16, 2.38, -28, -54, hit ? tr('LS2：觸發') : tr('LS2：待命'), hit, hit ? 'warn' : 'info');
+    // Y1 電磁閥線圈指示燈（位於動力單元旁）
+    const on = Boolean(s.coilOn);
+    g.box(2.05, 3.85, 0.8, 0.52, 0.44, 0.48, on ? C.green : C.dark);
+    g.tag(2.3, 4.07, 1.38, -62, 42, on ? tr('Y1：通電') : tr('Y1：斷電'), on, on ? 'ok' : 'info');
   }
   pack(g, 0.4, 3.8, s);
   const moving = Math.abs(s.mmps) > 2;

@@ -23,6 +23,7 @@ const LOCAL: Record<Kind, Record<string, Local>> = {
   sequence: { A: [-44, 0, -1, 0], B: [44, 0, 1, 0], T: [0, 36, 0, 1] },
   reducing: { A: [-44, 0, -1, 0], B: [44, 0, 1, 0], T: [0, 36, 0, 1] },
   accumulator: { P: [-20, 38, 0, 1], T: [20, 38, 0, 1] },
+  sol42: { A: [-16, -34, 0, -1], B: [16, -34, 0, -1], P: [-16, 34, 0, 1], T: [16, 34, 0, 1] },
 };
 
 /** 底板：[左, 上, 寬, 高] */
@@ -45,6 +46,7 @@ export const PLATE: Record<Kind, [number, number, number, number]> = {
   sequence: [-44, -36, 88, 72],
   reducing: [-44, -36, 88, 72],
   accumulator: [-42, -44, 84, 88],
+  sol42: [-134, -34, 260, 68],
 };
 
 /** 缸在畫面上的行程長度 */

@@ -18,7 +18,8 @@ export type Kind =
   | 'counterbalance' // 配衡閥（外部先導式，含單向閥旁路）
   | 'sequence' // 順序閥（內部先導式，含外洩口 T 與單向閥旁路）
   | 'reducing' // 減壓閥（常開型，內部先導感測二次側 B，含外洩口 T 與單向閥旁路）
-  | 'accumulator'; // 蓄壓器（氣囊式，含手動洩壓閥）
+  | 'accumulator' // 蓄壓器（氣囊式，含手動洩壓閥）
+  | 'sol42'; // 4/2 單電磁方向閥（彈簧復歸）
 
 /** 4/3 閥的中位：全閉、卸載（P 通 T）、全通、浮動（A、B 通 T） */
 export type Centre = 'closed' | 'tandem' | 'open' | 'float';
@@ -70,12 +71,32 @@ export interface Load {
   contactK?: number;
 }
 
+/** 電氣油壓控制設定：按鈕、繼電器自保持（K1）與終點極限開關（LS2）。 */
+export interface ElectroConfig {
+  /** 驅動的電磁閥元件 id */
+  valve: string;
+  /** 電磁閥線圈代號 */
+  coil: string;
+  /** 安裝極限開關的油壓缸 id */
+  cyl: string;
+  /** 極限開關 LS2 id */
+  ls2Id?: string;
+  /** LS2 觸發位置（mm） */
+  ls2At: number;
+  /** 預設是否啟用 K1 自保持接點 */
+  defaultLatch?: boolean;
+  /** 預設是否將 LS2 常閉接點串聯進 K1 線圈迴路 */
+  defaultLs2?: boolean;
+}
+
 export interface Circuit {
   comps: Comp[];
   hoses: Hose[];
   /** 學生調過的設定值，以元件 id 為鍵 */
   settings: Record<string, number>;
   loads: Record<string, Load>;
+  /** 電氣油壓控制（若有） */
+  electro?: ElectroConfig;
 }
 
 export const BAR = 1e5;
@@ -102,6 +123,7 @@ export const PORTS: Record<Kind, readonly string[]> = {
   sequence: ['A', 'B', 'T'],
   reducing: ['A', 'B', 'T'],
   accumulator: ['P', 'T'],
+  sol42: ['P', 'T', 'A', 'B'],
 };
 
 export const ref = (comp: string, port: string): PortRef => `${comp}.${port}`;

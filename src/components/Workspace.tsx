@@ -12,6 +12,7 @@ import { passed, type StepResult } from '../sim/check';
 import { Sim } from '../sim/sim';
 import type { Comp, PortRef } from '../sim/types';
 import { loadDone, loadWork, markDone, saveWork } from '../store';
+import { LadderDiagram } from './LadderPanel';
 import { Trend, type Sample } from './Trend';
 
 type Tab = 'task' | 'bench' | 'rig';
@@ -47,6 +48,10 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
 
   useEffect(() => {
     for (const id of ex.knobs) sim.set(id, settingOf(ex, work, id));
+    if (ex.electro) {
+      sim.set('K1', work.settings['K1'] ?? (ex.electro.defaultLatch ? 1 : 0));
+      sim.set('LS2', work.settings['LS2'] ?? (ex.electro.defaultLs2 ? 1 : 0));
+    }
   }, [sim, ex, work]);
   useEffect(() => {
     sim.setPump(pump);
@@ -140,6 +145,9 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
       barB: cy && s.has(`${cy}.B`) ? s.bar(`${cy}.B`) : 0,
       accOil: s.has('ACC.P') ? s.accOil('ACC') : undefined,
       accBar: s.has('ACC.P') ? s.accBar('ACC') : undefined,
+      ls2Hit: ex.electro ? s.lsHit(ex.electro.ls2Id ?? 'LS2') : undefined,
+      coilOn: ex.electro ? s.coilOn() : undefined,
+      relayOn: ex.electro ? s.relayOn() : undefined,
       relief: s.lpm('RV'),
       load: cy ? Math.abs(ex.loads[cy]?.force ?? 0) : 0,
       fault: Boolean(s.fault),
@@ -300,6 +308,7 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
             frame={frameNo.current}
             settingOf={(id) => settingOf(ex, work, id)}
             focus={focus}
+            electro={ex.electro}
             onConnect={(a, b) => {
               change({ ...work, hoses: [...work.hoses, { a, b }] }, true);
               setToast(tr('接上了：{0} ↔ {1}', portName(ex.comps, a), portName(ex.comps, b)));
@@ -357,6 +366,54 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
             </div>
           );
         })}
+        {ex.electro &&
+          (() => {
+            const latch = (work.settings['K1'] ?? (ex.electro.defaultLatch ? 1 : 0)) > 0.5;
+            const ls2Wired = (work.settings['LS2'] ?? (ex.electro.defaultLs2 ? 1 : 0)) > 0.5;
+            const setSw = (k: string, on: boolean) => change({ ...work, settings: { ...work.settings, [k]: on ? 1 : 0 } }, false);
+            return (
+              <>
+                <div className="ctl-group" role="group" aria-label={tr('電氣按鈕控制')}>
+                  <span className="ctl-name">{tr('24 V DC 按鈕（電磁線圈 {0}）', ex.electro.coil)}</span>
+                  <div className="ctl-pb-row">
+                    <button
+                      type="button"
+                      className="ctl-pb-start"
+                      onClick={() => {
+                        sim.pulseInput('PB1', 0.35);
+                        setFrame((frameNo.current += 1));
+                      }}
+                    >
+                      {tr('PB1 啟動')}
+                    </button>
+                    <button
+                      type="button"
+                      className="ctl-pb-stop"
+                      onClick={() => {
+                        sim.pulseInput('PB0', 0.25);
+                        setFrame((frameNo.current += 1));
+                      }}
+                    >
+                      {tr('PB0 停止')}
+                    </button>
+                  </div>
+                </div>
+                <div className="ctl-group" role="group" aria-label={tr('電氣迴路接線')}>
+                  <span className="ctl-name">{tr('電氣迴路接線')}</span>
+                  <div className="ctl-pb-row">
+                    <button type="button" className="ctl-toggle" aria-pressed={latch} onClick={() => setSw('K1', !latch)}>
+                      {tr('K1 自保持')}
+                      <small>{latch ? tr('接通') : tr('斷開')}</small>
+                    </button>
+                    <button type="button" className="ctl-toggle" aria-pressed={ls2Wired} onClick={() => setSw('LS2', !ls2Wired)}>
+                      {tr('LS2 終點復歸')}
+                      <small>{ls2Wired ? tr('串聯') : tr('未接')}</small>
+                    </button>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
         {ex.knobs.map((id) => {
           const c = comp(id);
           const [lo, hi] = c.range ?? [0, 100];
@@ -464,6 +521,28 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
             </>
           )}
         </dl>
+        {ex.electro && (
+          <div className="el-ladder-box">
+            <div className="el-ladder-head">
+              <span>{tr('24 V DC 控制階梯圖')}</span>
+              <span className="el-lamps">
+                <span className={`el-lamp${sim.relayOn() ? ' on' : ''}`}>K1</span>
+                <span className={`el-lamp${sim.coilOn() ? ' on' : ''}`}>{ex.electro.coil}</span>
+                <span className={`el-lamp${sim.lsHit(ex.electro.ls2Id ?? 'LS2') ? ' trip' : ''}`}>{ex.electro.ls2Id ?? 'LS2'}</span>
+              </span>
+            </div>
+            <LadderDiagram
+              pb0={sim.input('PB0')}
+              pb1={sim.input('PB1')}
+              k1={sim.relayOn()}
+              y1={sim.coilOn()}
+              ls2Hit={sim.lsHit(ex.electro.ls2Id ?? 'LS2')}
+              latchWired={(work.settings['K1'] ?? (ex.electro.defaultLatch ? 1 : 0)) > 0.5}
+              ls2Wired={(work.settings['LS2'] ?? (ex.electro.defaultLs2 ? 1 : 0)) > 0.5}
+              coil={ex.electro.coil}
+            />
+          </div>
+        )}
         <Trend samples={trend.current} frame={frameNo.current} stroke={cy ? sim.strokeMm(cy) : 0} />
       </section>
 

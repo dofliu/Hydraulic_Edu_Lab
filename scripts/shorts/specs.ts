@@ -13,6 +13,7 @@ export interface SimCue {
   pump?: boolean;
   cmd?: Record<string, number>;
   set?: Record<string, number>;
+  input?: Record<string, boolean>;
   /** Phase status badge shown on screen */
   badge?: string;
 }
@@ -402,6 +403,56 @@ export const SHORT_SPECS: Record<string, ShortSpec> = {
       '#Hydraulics #FluidPower #Accumulator #IndustrialAutomation #MechanicalEngineering #Manufacturing #ISO1219 #NCUT #Shorts',
     ].join('\n'),
     ytTags: ['Hydraulics', 'FluidPower', 'Accumulator', 'IndustrialAutomation', 'MechanicalEngineering', 'Manufacturing', 'ISO1219', 'NCUT', 'Shorts'],
+  },
+  'F-01': {
+    id: 'F-01',
+    slug: 'F-01-solenoid-limit-switch',
+    unitLabel: 'Unit F · Electro-Hydraulics',
+    title: 'Solenoid Valves & Limit Switches (Relay Latching)',
+    hookTitle: 'Still Holding a Hand Lever?\nAutomate It with 24V DC!',
+    hookSub: 'Replace manual levers with a single-solenoid 4/2 valve, a latching relay K1, and an end-of-stroke limit switch LS2.',
+    wiringBadge: '4/2 Solenoid Valve Y1 + Limit Switch LS2',
+    wiringCaption: 'Hydraulic hoses connect PU, RV, V1, and CY — while 24V DC ladder logic drives coil Y1 using K1 latch and LS2.',
+    highlightPorts: ['PU.P', 'V1.P', 'V1.T', 'PU.T', 'V1.A', 'CY.A', 'V1.B', 'CY.B'],
+    simIntroCaption: 'Tap PB1 once! Relay K1 latches coil Y1 ON, driving the 800 N load at 83 mm/s until LS2 trips auto-return!',
+    simMidCaption: 'If LS2 is bypassed, the cylinder stalls at 200 mm — dumping 0.33 kW as heat over the 50 bar relief valve!',
+    simMidAt: 16.0,
+    cues: [
+      { at: 0.0, pump: true, set: { RV: 50, K1: 1, LS2: 1 }, input: { PB1: true, PB0: false }, badge: 'PB1 → K1 Latches · Y1 ON' },
+      { at: 0.35, input: { PB1: false }, badge: 'PB1 Released · K1 Seal-In' },
+      { at: 2.5, badge: 'LS2 Tripped → Auto-Return!' },
+      { at: 3.9, set: { RV: 50, K1: 1, LS2: 0 }, input: { PB1: true }, badge: 'LS2 Bypassed · Extending' },
+      { at: 4.25, input: { PB1: false }, badge: 'No LS2 → Heading to Stall' },
+      { at: 6.3, badge: 'STALLED · 50 bar Relief!' },
+    ],
+    compareTitle: 'Control Wiring Modes Compared',
+    compareRows: [
+      { label: 'No K1 Latch (Inching Only)', valueText: 'Stops & Retracts When PB1 Released', pct: 22, tone: 'warn' },
+      { label: 'LS2 Bypassed (No End Cutout)', valueText: 'Stalls at 200 mm · 50 bar · 0.33 kW Heat', pct: 100, tone: 'bad' },
+      { label: 'K1 Latch + NC LS2 Interlock', valueText: '1 Tap → 200 mm → Auto-Return (0 Heat)', pct: 12, tone: 'good' },
+    ],
+    takeaway: 'Use a K1 seal-in contact to latch momentary PB1, and wire NC PB0 & LS2 in series for fail-safe auto-return!',
+    compareCaption: 'Next episode: continuous automatic reciprocation with dual limit switches LS1 & LS2!',
+    nextTeaser: 'Next: F-02 Single-Cycle & Continuous Reciprocation',
+    ytTitle: 'Automate Hydraulics in 30s: Solenoid Valve, Latching Relay & Limit Switch #Shorts',
+    ytDescription: [
+      'How do automated hydraulic machines run an entire stroke from a single pushbutton tap?',
+      'They replace the manual hand lever with a 4/2 single-solenoid valve (Y1) controlled by a 24V DC relay ladder circuit!',
+      '',
+      'Key Engineering Concepts:',
+      '- Single-Solenoid 4/2 Spring-Return Valve (Y1): Energized pushes P→A to extend at ~83 mm/s (10.4 bar for 800 N load); de-energized springs back P→B to retract at ~136 mm/s.',
+      '- Relay Self-Holding (Latching K1): A normally-open K1 contact wired in parallel with momentary Start button PB1 keeps coil Y1 energized after you let go.',
+      '- Fail-Safe NC Contacts (PB0 & LS2): Wiring Stop button PB0 and Limit Switch LS2 as Normally-Closed contacts ensures any wire break or end-of-stroke trip immediately drops power and returns the cylinder.',
+      '- Without LS2 Interlock: The cylinder dead-heads at 200 mm, spiking pressure to the 50 bar relief valve and wasting 0.33 kW as heat.',
+      '',
+      'Produced by:',
+      "Prof. Jui-Hung Liu's Lab",
+      'Department of Intelligent Automation Engineering',
+      'National Chin-Yi University of Technology (NCUT)',
+      '',
+      '#Hydraulics #ElectroHydraulics #SolenoidValve #LimitSwitch #FluidPower #Automation #LadderLogic #ISO1219 #NCUT #Shorts',
+    ].join('\n'),
+    ytTags: ['Hydraulics', 'ElectroHydraulics', 'SolenoidValve', 'LimitSwitch', 'FluidPower', 'Automation', 'LadderLogic', 'ISO1219', 'NCUT', 'Shorts'],
   },
 };
 
