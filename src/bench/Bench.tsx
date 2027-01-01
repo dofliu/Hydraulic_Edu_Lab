@@ -104,6 +104,8 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
     switch (c.kind) {
       case 'relief':
       case 'counterbalance':
+      case 'sequence':
+      case 'reducing':
         return tr('設定 {0} bar', settingOf(c.id));
       case 'flowctl':
       case 'pcflow':

@@ -359,11 +359,12 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
           const c = comp(id);
           const [lo, hi] = c.range ?? [0, 100];
           const v = settingOf(ex, work, id);
-          const unit = c.kind === 'relief' ? 'bar' : '%';
+          const isPressure = c.kind === 'relief' || c.kind === 'counterbalance' || c.kind === 'sequence' || c.kind === 'reducing';
+          const unit = isPressure ? 'bar' : '%';
           return (
             <div className="ctl-group ctl-knob" key={id}>
               <label htmlFor={`knob-${id}`} className="ctl-name">
-                {c.kind === 'relief' ? tr('{0}設定', c.name) : tr('{0}開度', c.name)}
+                {isPressure ? tr('{0}設定', c.name) : tr('{0}開度', c.name)}
               </label>
               <div className="ctl-row">
                 <button type="button" aria-label={tr('調小')} onClick={() => setKnob(id, v - 1)}>

@@ -21,6 +21,7 @@ const LOCAL: Record<Kind, Record<string, Local>> = {
   pocheck: { A: [-34, 0, -1, 0], B: [34, 0, 1, 0], X: [0, 30, 0, 1] },
   counterbalance: { A: [-44, 0, -1, 0], B: [44, 0, 1, 0], X: [0, 36, 0, 1] },
   sequence: { A: [-44, 0, -1, 0], B: [44, 0, 1, 0], T: [0, 36, 0, 1] },
+  reducing: { A: [-44, 0, -1, 0], B: [44, 0, 1, 0], T: [0, 36, 0, 1] },
 };
 
 /** 底板：[左, 上, 寬, 高] */
@@ -41,6 +42,7 @@ export const PLATE: Record<Kind, [number, number, number, number]> = {
   pocheck: [-34, -30, 68, 60],
   counterbalance: [-44, -36, 88, 72],
   sequence: [-44, -36, 88, 72],
+  reducing: [-44, -36, 88, 72],
 };
 
 /** 缸在畫面上的行程長度 */

@@ -431,6 +431,60 @@ describe('順序閥（Sequence Valve）物理特性', () => {
   });
 });
 
+describe('壓力控制：減壓閥', () => {
+  const V43: Comp = { ...at, id: 'V', kind: 'dcv43', centre: 'closed' };
+  const PR: Comp = { ...at, id: 'PR', kind: 'reducing', set: 25 };
+  const G2: Comp = { ...at, id: 'G2', kind: 'gauge' };
+  const redHoses = [...base, ...hose('PU.P-V.P', 'V.T-PU.T', 'V.A-PR.A', 'PR.B-CY.A', 'PR.B-G2.P', 'PR.T-PU.T', 'V.B-CY.B')];
+
+  it('主迴路維持 60 bar 高壓，夾緊支路二次側穩定限制在 25 bar', () => {
+    // 缸伸出到 50 mm 碰到工件（大接觸剛性）
+    const loads = { CY: { force: 50, contactAt: 0.05, contactK: 2000000 } };
+    const sim = build([PU, RV, G1, V43, CY, PR, G2], redHoses, loads, { RV: 60, PR: 25 });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+
+    // 0.3 秒：缸正在前進（輕載，二次側壓力約 2~5 bar < 25 bar）
+    const phase1 = measure(sim, 0.3);
+    expect(phase1.cyl('CY').speed).toBeGreaterThan(60);
+    expect(phase1.p('G2.P').avg).toBeLessThan(15);
+
+    // 1.5 秒：缸碰到工件停住，主系統壓力攀升至溢流閥 60 bar，而二次側 G2 穩定在 25 bar
+    const phase2 = measure(sim, 1.5);
+    expect(phase2.cyl('CY').to).toBeGreaterThan(49);
+    expect(phase2.cyl('CY').to).toBeLessThan(53);
+    expect(phase2.p('G1.P').end).toBeGreaterThan(59);
+    expect(phase2.p('G1.P').end).toBeLessThan(62);
+    expect(phase2.p('G2.P').end).toBeGreaterThan(24);
+    expect(phase2.p('G2.P').end).toBeLessThan(26.5);
+  });
+
+  it('外洩口 T 若未接回油箱，背壓使減壓閥無法控壓，二次側飆升至主系統壓力', () => {
+    // 移除 PR.T 外洩管路
+    const noDrainHoses = redHoses.filter((h) => !(h.a === 'PR.T' || h.b === 'PR.T'));
+    const loads = { CY: { force: 50, contactAt: 0.05, contactK: 2000000 } };
+    const sim = build([PU, RV, G1, V43, CY, PR, G2], noDrainHoses, loads, { RV: 60, PR: 25 });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    const m = measure(sim, 1.5);
+    // 碰到工件後，因為外洩口閉鎖，減壓閥無法節流，二次側 G2 衝高超過 35 bar（飆至 60 bar 主系統壓）
+    expect(m.p('G2.P').end).toBeGreaterThan(50);
+  });
+
+  it('縮回時反向流量走單向閥旁路順暢回程', () => {
+    const loads = { CY: { force: 50 } };
+    const sim = build([PU, RV, G1, V43, CY, PR, G2], redHoses, loads, { RV: 60, PR: 25 });
+    sim.setPump(true);
+    // 先伸出
+    sim.setCmd('V', 1);
+    measure(sim, 1.5);
+    // 換向縮回
+    sim.setCmd('V', -1);
+    const ret = measure(sim, 0.8);
+    expect(-ret.cyl('CY').speed).toBeGreaterThan(90);
+  });
+});
+
 describe('油管流量', () => {
   it('兩端各只有一條管時，管裡的流量就是泵送出的流量', () => {
     const sim = build([PU, RV, G1], base);

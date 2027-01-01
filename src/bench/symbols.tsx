@@ -286,6 +286,39 @@ export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement
         </g>
       );
     }
+    case 'reducing': {
+      const throttled = live.spool < 0.2 || (live.bar.B ?? 0) >= 23;
+      const openCheck = live.flow < -0.05 ? -3 : 0;
+      const pilotOn = (live.bar.B ?? 0) > 15;
+      return (
+        <g>
+          <rect x={-36} y={-30} width={72} height={60} strokeDasharray="9 3 2 3" strokeWidth={1.2} />
+          {/* 內部先導線：由二次側 B 口引出，反饋至閥芯推動端 */}
+          <path d="M22,0 V-24 H-18 V-12 H-12" strokeDasharray="4 3" stroke={pilotOn ? '#19C37D' : INK} strokeWidth={1.4} />
+          {/* 外洩口 T 引出線：彈簧腔直接接油箱 */}
+          <path d="M18,-12 V22 H0 V36" strokeDasharray="4 3" stroke={INK} strokeWidth={1.3} />
+          {/* 主減壓閥管路與閥座（常開型） */}
+          <path d="M-44,0 H-22 M-22,-12 V14 M22,-12 V14 M22,0 H44" />
+          <circle cx={-22} cy={0} r={2} fill={INK} />
+          <circle cx={22} cy={0} r={2} fill={INK} />
+          <path d="M-22,-12 H-12 M12,-12 H22" />
+          <rect x={-12} y={-22} width={24} height={20} fill="#FFFFFF" />
+          {/* 常開箭頭：平時直接貫通，達到調定壓力時閥芯關小節流 */}
+          <path
+            d={throttled ? 'M-12,-16 H3' : 'M-12,-12 H7'}
+            markerEnd="url(#bn-arrow)"
+            stroke={throttled ? '#D9930D' : '#19C37D'}
+            strokeWidth={2.0}
+          />
+          {/* 可調彈簧 */}
+          <path d="M12,-12 l2,-4 l3,8 l3,-8 l2,4" />
+          <path d="M10,-4 L24,-20" markerEnd="url(#bn-arrow)" strokeWidth={1.4} />
+          {/* 單向反向旁通閥 (B -> A 自由回流) */}
+          <path d="M22,14 H10 M10,14 L-1,5 M10,14 L-1,23 M-9,14 H-22" />
+          <circle cx={-2 + openCheck} cy={14} r={5} fill="#FFFFFF" />
+        </g>
+      );
+    }
     default:
       return <g />;
   }

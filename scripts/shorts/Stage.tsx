@@ -304,37 +304,65 @@ const Stage: React.FC = () => {
               </div>
 
               <div className="sh-kpi-row">
-                <div className={`sh-kpi ${pBar < 38 ? 'good' : 'amber'}`}>
-                  <span className="sh-kpi-label">System Pressure</span>
-                  <span className="sh-kpi-val">
-                    {pBar.toFixed(1)}
-                    <small>bar</small>
-                  </span>
-                </div>
-                <div className={`sh-kpi ${speed >= 24 ? 'good' : 'amber'}`}>
-                  <span className="sh-kpi-label">
-                    {ex.rig.kind === 'clampDrill'
-                      ? cy2 && Math.abs(sim.mmps(cy2)) > 2
-                        ? 'Drill Speed'
-                        : 'Clamp Speed'
-                      : ex.rig.kind === 'ram'
-                        ? 'Ram Speed'
-                        : ex.rig.kind === 'slide'
-                          ? 'Slide Speed'
-                          : 'Cylinder Speed'}
-                  </span>
-                  <span className="sh-kpi-val">
-                    {(ex.rig.kind === 'clampDrill' && cy2 && Math.abs(sim.mmps(cy2)) > 2 ? Math.abs(sim.mmps(cy2)) : speed).toFixed(0)}
-                    <small>mm/s</small>
-                  </span>
-                </div>
-                <div className={`sh-kpi ${heatKw < 0.02 ? 'good' : 'hot'}`}>
-                  <span className="sh-kpi-label">Relief Heat</span>
-                  <span className="sh-kpi-val">
-                    {heatKw.toFixed(2)}
-                    <small>kW</small>
-                  </span>
-                </div>
+                {ex.rig.variant === 'reducing' ? (
+                  <>
+                    <div className="sh-kpi amber">
+                      <span className="sh-kpi-label">Main System</span>
+                      <span className="sh-kpi-val">
+                        {pBar.toFixed(1)}
+                        <small>bar</small>
+                      </span>
+                    </div>
+                    <div className="sh-kpi good">
+                      <span className="sh-kpi-label">Clamp Branch</span>
+                      <span className="sh-kpi-val">
+                        {sim.bar(`${cy}.A`).toFixed(1)}
+                        <small>bar</small>
+                      </span>
+                    </div>
+                    <div className={`sh-kpi ${heatKw < 0.02 ? 'good' : 'hot'}`}>
+                      <span className="sh-kpi-label">Relief Heat</span>
+                      <span className="sh-kpi-val">
+                        {heatKw.toFixed(2)}
+                        <small>kW</small>
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className={`sh-kpi ${pBar < 38 ? 'good' : 'amber'}`}>
+                      <span className="sh-kpi-label">System Pressure</span>
+                      <span className="sh-kpi-val">
+                        {pBar.toFixed(1)}
+                        <small>bar</small>
+                      </span>
+                    </div>
+                    <div className={`sh-kpi ${speed >= 24 ? 'good' : 'amber'}`}>
+                      <span className="sh-kpi-label">
+                        {ex.rig.kind === 'clampDrill'
+                          ? cy2 && Math.abs(sim.mmps(cy2)) > 2
+                            ? 'Drill Speed'
+                            : 'Clamp Speed'
+                          : ex.rig.kind === 'ram'
+                            ? 'Ram Speed'
+                            : ex.rig.kind === 'slide'
+                              ? 'Slide Speed'
+                              : 'Cylinder Speed'}
+                      </span>
+                      <span className="sh-kpi-val">
+                        {(ex.rig.kind === 'clampDrill' && cy2 && Math.abs(sim.mmps(cy2)) > 2 ? Math.abs(sim.mmps(cy2)) : speed).toFixed(0)}
+                        <small>mm/s</small>
+                      </span>
+                    </div>
+                    <div className={`sh-kpi ${heatKw < 0.02 ? 'good' : 'hot'}`}>
+                      <span className="sh-kpi-label">Relief Heat</span>
+                      <span className="sh-kpi-val">
+                        {heatKw.toFixed(2)}
+                        <small>kW</small>
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
             </>
           )}

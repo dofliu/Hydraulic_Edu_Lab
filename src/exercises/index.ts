@@ -2,7 +2,7 @@
 import { tr } from '../i18n';
 import type { Step } from '../sim/check';
 import type { Comp } from '../sim/types';
-import { CB, FEED, G1, PU, RV, SEQ, SUPPLY, SUPPLY_T, TK, f0, f1, h, need, note, type Exercise, type UnitId } from './types';
+import { CB, FEED, G1, PR, PU, RV, SEQ, SUPPLY, SUPPLY_T, TK, f0, f1, h, need, note, type Exercise, type UnitId } from './types';
 
 export const UNITS: { id: UnitId; title: string; text: string }[] = [
   { id: 'A', title: tr('動力與壓力'), text: tr('泵只負責送油，壓力是負載頂出來的。先學會用溢流閥把壓力關在安全範圍裡。') },
@@ -14,7 +14,7 @@ export const UNITS: { id: UnitId; title: string; text: string }[] = [
 
 /** 之後要做的單元，先列在首頁讓老師與學生知道課程的全貌 */
 export const PLANNED: { title: string; items: string[] }[] = [
-  { title: tr('壓力控制'), items: [tr('減壓閥：一個泵兩種壓力'), tr('蓄壓器：保壓與緊急動力')] },
+  { title: tr('壓力控制'), items: [tr('蓄壓器：保壓與緊急動力')] },
   { title: tr('電氣油壓'), items: [tr('電磁閥與極限開關'), tr('單一循環與連續往復'), tr('兩支缸的順序動作'), tr('用 PLC 控制油壓')] },
   { title: tr('故障診斷'), items: [tr('壓力上不去'), tr('缸不動或太慢'), tr('負載下滑'), tr('油溫過高')] },
   { title: tr('綜合案例'), items: [tr('油壓沖床'), tr('堆高機升降'), tr('夾緊與鑽孔'), tr('風力機的油壓變槳與煞車')] },
@@ -1385,5 +1385,149 @@ const E02: Exercise = {
   ],
 };
 
-export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01, E01, E02];
+const E03: Exercise = {
+  id: 'E-03',
+  unit: 'E',
+  title: tr('減壓閥：一個泵兩種壓力'),
+  brief: tr('主系統 60 bar 高壓下，利用減壓閥將夾緊支路降為 25 bar，保護易碎薄壁工件。'),
+  story: tr(
+    '工廠液壓站的主系統壓力設定在 60 bar，以供應重載工作台或大噸位沖孔。但加工站上的薄壁鋁合金工件非常脆弱，夾緊力過大會直接被壓凹壓裂（極限承壓 35 bar）。為了避免為了夾緊專門多配一顆泵，工程師在夾緊缸迴路上加裝「定差/定壓減壓閥（Pressure Reducing Valve）」，將二次側壓力恆定限制在 25 bar。退回時，藉由減壓閥內部的單向閥旁通，讓油液快速反向回流。'
+  ),
+  goals: [
+    tr('方向閥 A 口接至減壓閥進口 PR.A'),
+    tr('減壓閥出口 PR.B 接至夾緊缸無桿腔 C1.A 與二次側壓力錶 G2.P'),
+    tr('減壓閥外洩口 PR.T 必須獨立接回油箱（TK2.T）'),
+    tr('方向閥 B 口接回夾緊缸有桿腔 C1.B'),
+    tr('設定主溢流閥 60 bar、減壓閥 25 bar'),
+    tr('手把切至「進給夾緊」：主系統升至 60 bar，夾緊缸夾住工件且壓力穩定維持在 25 bar，工件完好無損'),
+    tr('手把切至「縮回」：油液經由減壓閥單向閥旁通，夾緊缸快速縮回原點'),
+  ],
+  notes: [
+    tr('減壓閥是「常開型（Normally Open）」壓力控制閥，先導油引自出口（二次側 B 口）。出口壓力未達調定值時閥口全開；達到 25 bar 時閥芯關小節流，維持出口壓力恆定。'),
+    tr('減壓閥出口若無流量（例如夾緊缸頂死停住），先導微量洩油會經由外洩口 T 流回油箱。若 T 口未接或堵塞，彈簧腔壓力升高會導致閥口無法關閉，二次側壓力會直接飆升至主系統的 60 bar，壓毀工件！'),
+    tr('減壓閥並聯有一顆反向單向閥，使油壓缸縮回時油液不必反向通過減壓閥口，能以最小阻力順利退回。'),
+    tr('主系統溢流閥設定值（60 bar）必須高於減壓閥調定值（25 bar）至少 10~15 bar 以上，否則減壓閥無足夠壓差進行穩定調壓。'),
+  ],
+  size: [840, 620],
+  comps: [
+    PU(360, 520),
+    { ...RV(180, 480, 60), label: 'left' },
+    G1(180, 350),
+    TK(180, 566),
+    { id: 'V1', kind: 'dcv43', centre: 'closed', x: 360, y: 390, name: tr('4/3 閥'), label: 'left' },
+    { ...PR(530, 310, 25), label: 'left' },
+    { id: 'TK2', kind: 'tank', x: 530, y: 440, name: tr('油箱') },
+    { id: 'G2', kind: 'gauge', x: 700, y: 310, name: tr('夾緊壓力錶') },
+    { id: 'C1', kind: 'cyl', x: 700, y: 150, name: tr('夾緊缸 C1'), bore: 32, rod: 20, stroke: 100, label: 'above' },
+  ],
+  fixed: [...SUPPLY_T, ...FEED],
+  loads: {
+    C1: { force: 60, contactAt: 0.05, contactK: 2000000, friction: 30 },
+  },
+  rig: { kind: 'clampDrill', cyl: 'C1', variant: 'reducing' },
+  levers: { V1: { plus: tr('進給夾緊'), minus: tr('縮回原點') } },
+  knobs: ['PR', 'RV'],
+  steps: () => [
+    {
+      name: tr('確認主溢流閥 60 bar 與減壓閥 25 bar'),
+      run: 0.5,
+      expect: (m) => {
+        const setRV = m.sim.settings['RV'] ?? 60;
+        const setPR = m.sim.settings['PR'] ?? 25;
+        return [
+          need(!m.fault, tr('系統無超壓'), tr('系統超壓跳脫')),
+          need(setRV >= 55 && setRV <= 65, tr('主溢流閥設定 60 bar 正常'), tr('主溢流閥設定不符（目標 60 bar，目前 {0} bar）', f0(setRV))),
+          need(setPR >= 20 && setPR <= 30, tr('減壓閥設定 25 bar 正常'), tr('減壓閥設定不符（目標 25 bar，目前 {0} bar）', f0(setPR))),
+          need(setRV >= setPR + 15, tr('主溢流閥高於減壓閥，壓差充裕'), tr('主溢流閥設定過低，必須高於減壓閥 15 bar 以上')),
+        ];
+      },
+    },
+    {
+      name: tr('手把推到「進給夾緊」：夾緊缸伸出並穩壓夾持工件'),
+      act: { pump: true, cmd: { V1: 1 } },
+      run: 1.5,
+      expect: (m) => {
+        const c1 = m.cyl('C1');
+        const p1A = m.p('C1.A').end;
+        const pMain = m.p('PU.P').end;
+        return [
+          need(!m.fault, tr('系統壓力正常'), tr('系統超壓跳脫：檢查管路或減壓閥')),
+          need(c1.to >= 48, tr('夾緊缸 C1 順利伸出接觸工件（目前 {0} mm）', f0(c1.to)), tr('夾緊缸 C1 未能順利伸出')),
+          need(
+            p1A <= 32,
+            tr('減壓閥成功減壓控壓（二次側 {0} bar <= 32 bar），工件完好無損', f0(p1A)),
+            tr('工件夾碎！夾緊壓力過高（{0} bar > 35 bar）：超過工件承受極限，請檢查減壓閥設定或外洩口 T 是否阻塞', f0(p1A))
+          ),
+          need(p1A >= 20, tr('夾緊缸建立有效夾持壓力（{0} bar）', f0(p1A)), tr('夾緊缸夾持壓力不足（{0} bar）', f0(p1A))),
+          need(pMain >= 55, tr('主系統維持充足高壓（{0} bar）', f0(pMain)), tr('主系統壓力不足（{0} bar）', f0(pMain))),
+        ];
+      },
+    },
+    {
+      name: tr('手把拉到「縮回」：夾緊缸經單向閥旁通迅速退回'),
+      act: { cmd: { V1: -1 } },
+      run: 1.5,
+      expect: (m) => {
+        const c1 = m.cyl('C1');
+        return [
+          need(c1.to <= 5, tr('夾緊缸 C1 經單向閥旁通順利縮回原點（位置 {0} mm）', f0(c1.to)), tr('夾緊缸未能縮回：檢查減壓閥旁通單向閥方向或管路')),
+        ];
+      },
+    },
+  ],
+  solution: {
+    hoses: [
+      h('V1.A', 'PR.A'),
+      h('PR.B', 'C1.A'),
+      h('PR.B', 'G2.P'),
+      h('PR.T', 'TK2.T'),
+      h('V1.B', 'C1.B'),
+    ],
+    settings: { RV: 60, PR: 25 },
+  },
+  guide: [
+    {
+      text: tr('方向閥 A 口接到減壓閥進口 PR.A'),
+      why: tr('主進油路將高壓油送至減壓閥初級側。'),
+      focus: ['V1.A', 'PR.A'],
+      done: (c) => c.joined('V1.A', 'PR.A'),
+    },
+    {
+      text: tr('減壓閥出口 PR.B 接到夾緊缸無桿腔 C1.A'),
+      why: tr('減壓閥出口二次側輸出恆定 25 bar 低壓，推動夾緊缸伸出夾持。'),
+      focus: ['PR.B', 'C1.A'],
+      done: (c) => c.joined('PR.B', 'C1.A'),
+    },
+    {
+      text: tr('夾緊壓力錶 G2 接到減壓閥出口 PR.B'),
+      why: tr('監控減壓閥二次側夾緊壓力，確認壓力不超過 25 bar 安全限制。'),
+      focus: ['G2.P', 'PR.B'],
+      done: (c) => c.joined('G2.P', 'PR.B') || c.joined('G2.P', 'C1.A'),
+    },
+    {
+      text: tr('減壓閥外洩口 PR.T 接回油箱（TK2.T）'),
+      why: tr('減壓閥彈簧腔的先導洩油必須獨立無壓引回油箱；若未接外洩管，背壓會使閥芯無法關閉，二次側壓力將直衝 60 bar 壓毀工件！'),
+      focus: ['PR.T', 'TK2.T'],
+      done: (c) => c.joined('PR.T', 'TK2.T') || c.joined('PR.T', 'TK.T') || c.joined('PR.T', 'PU.T'),
+    },
+    {
+      text: tr('方向閥 B 口接到夾緊缸有桿腔 C1.B'),
+      why: tr('縮回時壓力油送入有桿腔；無桿腔排油經由減壓閥內部單向閥旁通自由退回。'),
+      focus: ['V1.B', 'C1.B'],
+      done: (c) => c.joined('V1.B', 'C1.B'),
+    },
+    {
+      text: tr('設定主溢流閥 60 bar、減壓閥 25 bar'),
+      why: tr('主系統維持 60 bar 充裕動力，夾緊支路限制在 25 bar 安全夾持。'),
+      done: (c) => c.setting('RV') >= 55 && c.setting('RV') <= 65 && c.setting('PR') >= 20 && c.setting('PR') <= 30,
+    },
+    {
+      text: tr('啟動泵，依序測試進給夾緊與縮回'),
+      done: (c) => c.pumpOn || c.passed,
+    },
+    checkStep,
+  ],
+};
+
+export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01, E01, E02, E03];
 export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id);

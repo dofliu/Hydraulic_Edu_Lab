@@ -117,6 +117,11 @@ const WRONG: [string, string, () => Work, string][] = [
   ['E-02', '外洩口 T 未接回油箱（液壓鎖死）', () => ({ hoses: without(sol('E-02').hoses, 'SEQ.T', 'TK2.T'), settings: { RV: 55, SEQ: 35 } }), '外洩口 T 是否接回油箱'],
   ['E-02', '順序閥設定不符（15 bar）', () => ({ hoses: sol('E-02').hoses, settings: { RV: 55, SEQ: 15 } }), '目標 35 bar'],
   ['E-02', '溢流閥設定低於順序閥（30 bar）', () => ({ hoses: sol('E-02').hoses, settings: { RV: 30, SEQ: 35 } }), '必須高於順序閥'],
+  ['E-03', '沒裝減壓閥（直連夾緊缸）', () => ({ hoses: [H('V1.A', 'C1.A'), H('V1.B', 'C1.B'), H('C1.A', 'G2.P')], settings: { RV: 60, PR: 25 } }), '工件夾碎'],
+  ['E-03', '減壓閥 A、B 口接反', () => ({ hoses: swap(sol('E-03').hoses, 'PR.A', 'PR.B'), settings: { RV: 60, PR: 25 } }), '工件夾碎'],
+  ['E-03', '外洩口 T 未接回油箱（先導鎖死）', () => ({ hoses: without(sol('E-03').hoses, 'PR.T', 'TK2.T'), settings: { RV: 60, PR: 25 } }), '工件夾碎'],
+  ['E-03', '減壓閥設定過高（45 bar）', () => ({ hoses: sol('E-03').hoses, settings: { RV: 60, PR: 45 } }), '目標 25 bar'],
+  ['E-03', '主溢流閥設定過低（30 bar）', () => ({ hoses: sol('E-03').hoses, settings: { RV: 30, PR: 25 } }), '必須高於減壓閥'],
 ];
 
 describe('典型錯誤', () => {

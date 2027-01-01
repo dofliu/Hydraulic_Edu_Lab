@@ -100,3 +100,13 @@ export const SEQ = (x: number, y: number, set = 35, opt?: { rot?: number; flip?:
   range: [15, 80],
   ...opt,
 });
+export const PR = (x: number, y: number, set = 25, opt?: { rot?: number; flip?: boolean; label?: 'left' | 'right' | 'above' | 'below' }): Comp => ({
+  id: 'PR',
+  kind: 'reducing',
+  x,
+  y,
+  name: tr('減壓閥'),
+  set,
+  range: [10, 50],
+  ...opt,
+});

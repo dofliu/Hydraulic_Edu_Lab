@@ -31,7 +31,7 @@
   - 觀念：雙缸系統以順序閥設定開啟壓力，確保夾緊缸達到夾緊壓力後，加工缸才開始伸出。
   - 引擎／畫面：新增順序閥元件（`sequence`，含外洩口／單向回油）與雙缸 2.5D 機台（`clampDrill`）。
   - Shorts 影片：`shorts/E-02-sequence-valve.mp4`
-- [ ] **E-03 減壓閥：一個泵兩種壓力（Pressure Reducing Valve）**
+- [x] **E-03 減壓閥：一個泵兩種壓力（Pressure Reducing Valve）**
   - 觀念：主迴路維持高壓，夾緊支路透過常開型減壓閥限制二次側最高壓力，避免夾壞工件。
   - 引擎／畫面：新增減壓閥元件（`reducing`）與雙壓力錶比較。
   - Shorts 影片：`shorts/E-03-pressure-reducing.mp4`
@@ -110,3 +110,4 @@
 | 2027-01-01 04:47 | b0db1f5 | C-05 差動迴路：快速前進（3/2 閥／差動接線／負載失速對比／5 種典型錯誤與雙語） | `shorts/C-05-differential-circuit.mp4`（英文版，1080×1920, 30s, 2.7 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 111/111、i18n 453 句全通過、ffprobe + 6 影格確認（211 mm/s 快速前進、2500 N 失速） | E-01 配衡閥（穩穩放下重物） |
 | 2027-01-01 08:45 | 1fc43d7 | E-01 配衡閥：穩穩放下重物（新增 counterbalance 元件／3:1 先導／ISO 符號／5 種典型錯誤與雙語） | `shorts/E-01-counterbalance.mp4`（英文版，1080×1920, 30s, 2.9 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 125/125、i18n 500 句全通過、smoke 210/210、ffprobe + 6 影格確認（83 mm/s 平穩下降、中位零漂移） | E-02 順序閥（先夾緊再加工） |
 | 2027-01-01 12:42 | a7eb4bd | E-02 順序閥：先夾緊再加工（新增 sequence 元件／外洩口／雙缸 clampDrill 機台／5 種典型錯誤與雙語） | `shorts/E-02-sequence-valve.mp4`（英文版，1080×1920, 30s, 2.6 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 137/137、i18n 572 句全通過、smoke 217/217、ffprobe + 6 影格確認（夾緊缸 35 bar 啟動加工缸） | E-03 減壓閥（一個泵兩種壓力） |
+| 2027-01-01 16:42 | b046349 | E-03 減壓閥：一個泵兩種壓力（新增 reducing 元件／出口先導／外洩口／雙壓錶顯示／5 種典型錯誤與雙語） | `shorts/E-03-pressure-reducing.mp4`（英文版，1080×1920, 30s, 3.2 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 149/149、i18n 627 句全通過、smoke 224/224、ffprobe + 6 影格確認（主系統 60 bar、夾緊支路穩壓 25 bar） | E-04 蓄壓器（保壓與緊急動力） |

@@ -194,7 +194,9 @@ function clampDrill(s: RigState): Iso {
   g.box(5.2, 4.0, 1.0, 2.2, 0.5, 0.8, C.dark);
 
   // 工件 (Workpiece)
-  g.box(5.4, 2.9, 1.0, 1.8, 1.0, 0.7, C.wood);
+  const isReducing = s.variant === 'reducing';
+  const crushed = isReducing && s.barA > 35;
+  g.box(5.4, 2.9, 1.0, 1.8, 1.0, 0.7, crushed ? '#D9433B' : C.wood);
 
   // 1. 夾緊缸 C1（Y 軸推動夾爪往 +Y 前進）
   g.box(5.2, 0.4, 0.7, 2.2, 0.6, 0.9, C.dark);
@@ -224,36 +226,75 @@ function clampDrill(s: RigState): Iso {
   pack(g, 0.4, 4.8, s);
 
   // 標籤放置（分開座標，無遮擋）
-  g.tag(
-    6.3,
-    2.25 + clampExt,
-    1.9,
-    45,
-    -40,
-    clamped ? tr('已夾緊 {0} bar', n0(s.barA)) : moving1 ? `${n0(Math.abs(s.mmps))} mm/s` : `${n0(s.mm)} mm`,
-    clamped || moving1,
-    clamped ? 'ok' : 'info'
-  );
-  g.tag(
-    tx + 0.65,
-    2.5,
-    2.1,
-    -40,
-    -45,
-    moving2 ? `${n0(Math.abs(s.mmps2 ?? 0))} mm/s` : `${n0(s.mm2 ?? 0)} mm`,
-    moving2,
-    (s.mm2 ?? 0) > 130 ? 'ok' : 'info'
-  );
-  g.tag(
-    1.8,
-    1.6,
-    1.4,
-    -20,
-    45,
-    seqOpen ? tr('順序閥：導通') : tr('順序閥：35 bar 關閉'),
-    true,
-    seqOpen ? 'ok' : 'info'
-  );
+  if (isReducing) {
+    g.tag(
+      6.3,
+      2.25 + clampExt,
+      1.9,
+      45,
+      -40,
+      clamped
+        ? crushed
+          ? tr('工件夾碎！{0} bar', n0(s.barA))
+          : tr('減壓夾緊 {0} bar（安全）', n0(s.barA))
+        : moving1
+          ? `${n0(Math.abs(s.mmps))} mm/s`
+          : `${n0(s.mm)} mm`,
+      clamped || moving1,
+      crushed ? 'warn' : clamped ? 'ok' : 'info'
+    );
+    g.tag(
+      tx + 0.65,
+      2.5,
+      2.1,
+      -40,
+      -45,
+      tr('主系統：{0} bar', n0(s.bar)),
+      true,
+      'info'
+    );
+    g.tag(
+      1.8,
+      1.6,
+      1.4,
+      -20,
+      45,
+      s.barA <= 28 ? tr('減壓閥：穩壓 25 bar') : tr('減壓閥：失控過壓'),
+      true,
+      s.barA <= 28 ? 'ok' : 'warn'
+    );
+  } else {
+    g.tag(
+      6.3,
+      2.25 + clampExt,
+      1.9,
+      45,
+      -40,
+      clamped ? tr('已夾緊 {0} bar', n0(s.barA)) : moving1 ? `${n0(Math.abs(s.mmps))} mm/s` : `${n0(s.mm)} mm`,
+      clamped || moving1,
+      clamped ? 'ok' : 'info'
+    );
+    g.tag(
+      tx + 0.65,
+      2.5,
+      2.1,
+      -40,
+      -45,
+      moving2 ? `${n0(Math.abs(s.mmps2 ?? 0))} mm/s` : `${n0(s.mm2 ?? 0)} mm`,
+      moving2,
+      (s.mm2 ?? 0) > 130 ? 'ok' : 'info'
+    );
+    g.tag(
+      1.8,
+      1.6,
+      1.4,
+      -20,
+      45,
+      seqOpen ? tr('順序閥：導通') : tr('順序閥：35 bar 關閉'),
+      true,
+      seqOpen ? 'ok' : 'info'
+    );
+  }
 
   return g;
 }

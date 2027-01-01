@@ -31,6 +31,18 @@ export function statusOf(ex: Exercise, sim: Sim): Verdict {
   const [out, back] = WORDS[ex.rig.kind] ?? WORDS.slide;
   if (sim.cavitated(`${cy}.A`) || sim.cavitated(`${cy}.B`)) return ['warn', tr('負載拖著缸跑（{0} mm/s），油跟不上，缸裡被抽成真空', n0(Math.abs(v)))];
 
+  if (ex.rig.variant === 'reducing') {
+    const p1 = sim.bar(`${cy}.A`);
+    if (!sim.pumpOn) return ['off', tr('泵停著。接好油管後按「啟動」。')];
+    if (Math.abs(v) > 2) {
+      return ['on', v > 0 ? tr('夾緊缸前進中，速度 {0} mm/s，壓力 {1} bar', n0(Math.abs(v)), n0(p1)) : tr('夾緊缸縮回中，速度 {0} mm/s', n0(Math.abs(v)))];
+    }
+    if (x > 48) {
+      if (p1 > 35) return ['warn', tr('夾緊壓力過高（{0} bar）！工件被夾損變形，請檢查減壓閥', n0(p1))];
+      return ['on', tr('減壓閥穩壓夾緊中：主系統 {0} bar，工件夾緊力維持 {1} bar 安全值', n0(pP), n0(p1))];
+    }
+  }
+
   if (ex.rig.kind === 'clampDrill' && ex.rig.cyl2) {
     const cy2 = ex.rig.cyl2;
     const v2 = sim.mmps(cy2);

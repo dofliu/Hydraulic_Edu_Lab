@@ -380,6 +380,21 @@ export class Sim {
         if (drained) this.linear(G_LEAK, n[0], n[2]);
         break;
       }
+      case 'reducing': {
+        // 減壓閥：常開型，內部先導感測二次側 B 口壓力；A 往 B 限制二次側最高壓力；B 往 A 為自由回流單向閥
+        // 外洩口 T 必須接回油箱（fixed[n[2]] === 1）；若未接回油箱，彈簧腔液壓閉鎖使閥芯維持全開失控
+        const drained = this.fixed[n[2]] === 1;
+        const pSet = this.setting(el.c) * BAR;
+        const pCrackEff = drained ? pSet + p[n[2]] : P_TRIP;
+        const u = clamp((pCrackEff - p[n[1]]) / (2 * BAR), 0, 1);
+        const forward = p[n[0]] > p[n[1]] ? this.orifice(K_DCV * u, n[0], n[1]) : 0;
+        // 單向閥旁路：B 往 A 自由通過
+        const reverse = this.seat(G_CHECK, n[1], n[0], P_CRACK);
+        el.q = forward - reverse;
+        el.s = u;
+        if (drained) this.linear(G_LEAK, n[1], n[2]);
+        break;
+      }
       case 'dcv32':
       case 'dcv42':
       case 'dcv43':
