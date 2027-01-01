@@ -3,7 +3,7 @@ import type { Finding, Step } from '../sim/check';
 import { P_TRIP, type Fault } from '../sim/sim';
 import { BAR, type Comp, type Hose, type Load, type PortRef } from '../sim/types';
 
-export type UnitId = 'A' | 'B' | 'C' | 'D';
+export type UnitId = 'A' | 'B' | 'C' | 'D' | 'E';
 export type RigKind = 'unit' | 'lift' | 'slide' | 'ram';
 
 /** 分步引導要看的東西 */
@@ -80,3 +80,13 @@ export const SUPPLY_T: Hose[] = [h('PU.P', 'RV.P'), h('RV.T', 'TK.T'), h('G1.P',
 export const SUPPLY: Hose[] = [h('PU.P', 'RV.P'), h('RV.T', 'PU.T'), h('G1.P', 'PU.P')];
 /** 方向閥的進油與回油 */
 export const FEED: Hose[] = [h('PU.P', 'V1.P'), h('V1.T', 'PU.T')];
+export const CB = (x: number, y: number, set = 55, opt?: { rot?: number; flip?: boolean; label?: 'left' | 'right' | 'above' | 'below' }): Comp => ({
+  id: 'CB',
+  kind: 'counterbalance',
+  x,
+  y,
+  name: tr('配衡閥'),
+  set,
+  range: [20, 100],
+  ...opt,
+});

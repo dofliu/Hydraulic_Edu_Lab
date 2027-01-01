@@ -107,6 +107,11 @@ const WRONG: [string, string, () => Work, string][] = [
   ['D-01', '單向閥裝反', () => ({ hoses: swap(sol('D-01').hoses, 'PC.A', 'PC.B'), settings: {} }), '升不上去'],
   ['D-01', '先導口沒接', () => ({ hoses: without(sol('D-01').hoses, 'PC.X', 'CY.B'), settings: {} }), '放不下來'],
   ['D-01', '先導口接到 A 管', () => ({ hoses: [...without(sol('D-01').hoses, 'PC.X', 'CY.B'), H('PC.X', 'V1.A')], settings: {} }), '放不下來'],
+  ['E-01', '沒裝配衡閥（直連）', () => ({ hoses: [H('V1.A', 'CY.A'), H('V1.B', 'CY.B')], settings: { RV: 70 } }), '氣蝕'],
+  ['E-01', '配衡閥裝反（A/B 接反）', () => ({ hoses: swap(sol('E-01').hoses, 'CB.A', 'CB.B'), settings: { CB: 55, RV: 70 } }), '無法抬升'],
+  ['E-01', '先導口沒接', () => ({ hoses: without(sol('E-01').hoses, 'CB.X', 'CY.A'), settings: { CB: 55, RV: 70 } }), '先導口 X 未接'],
+  ['E-01', '配衡閥設定太低（25 bar）', () => ({ hoses: sol('E-01').hoses, settings: { CB: 25, RV: 70 } }), '氣蝕'],
+  ['E-01', '先導口誤接有桿腔（CY.B）', () => ({ hoses: [...without(sol('E-01').hoses, 'CB.X', 'CY.A'), H('CB.X', 'CY.B')], settings: { CB: 55, RV: 70 } }), '氣蝕'],
 ];
 
 describe('典型錯誤', () => {

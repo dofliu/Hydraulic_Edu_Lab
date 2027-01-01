@@ -103,6 +103,7 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
   const value = (c: Comp): string => {
     switch (c.kind) {
       case 'relief':
+      case 'counterbalance':
         return tr('設定 {0} bar', settingOf(c.id));
       case 'flowctl':
       case 'pcflow':
@@ -253,7 +254,7 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
         const text = value(c);
         // 名稱放在不會被油管蓋住的那一側
         const valve = c.kind === 'dcv43' || c.kind === 'dcv42' || c.kind === 'dcv32';
-        const where = c.label ?? (c.kind === 'gauge' || c.kind === 'pocheck' ? 'above' : c.kind === 'relief' || valve ? 'right' : 'below');
+        const where = c.label ?? (c.kind === 'gauge' || c.kind === 'pocheck' ? 'above' : c.kind === 'relief' || c.kind === 'counterbalance' || valve ? 'right' : 'below');
         const side = where === 'left' || where === 'right';
         const x = where === 'left' ? b.x0 - 9 : where === 'right' ? b.x1 + 9 : (b.x0 + b.x1) / 2;
         const y = side ? (b.y0 + b.y1) / 2 - (text ? 3 : -5) : where === 'above' ? b.y0 - (text ? 25 : 9) : b.y1 + 17;

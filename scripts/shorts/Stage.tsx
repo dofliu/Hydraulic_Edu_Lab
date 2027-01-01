@@ -306,7 +306,7 @@ const Stage: React.FC = () => {
                   </span>
                 </div>
                 <div className={`sh-kpi ${speed >= 24 ? 'good' : 'amber'}`}>
-                  <span className="sh-kpi-label">Slide Speed</span>
+                  <span className="sh-kpi-label">{ex.rig.kind === 'ram' ? 'Ram Speed' : ex.rig.kind === 'slide' ? 'Slide Speed' : 'Cylinder Speed'}</span>
                   <span className="sh-kpi-val">
                     {speed.toFixed(0)}
                     <small>mm/s</small>

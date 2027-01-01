@@ -290,6 +290,71 @@ describe('液控單向閥', () => {
   });
 });
 
+describe('配衡閥', () => {
+  const V43: Comp = { ...at, id: 'V', kind: 'dcv43', centre: 'tandem' };
+  const CB: Comp = { ...at, id: 'CB', kind: 'counterbalance', set: 55 };
+  const pull = { CY: { force: -2000, friction: 60 } };
+  // 標準配衡接法：A 接缸 A，缸 B 接 CB.A，CB.B 接閥 B，先導口 X 接缸 A
+  const hoses = [...base, ...hose('PU.P-V.P', 'V.T-PU.T', 'V.A-CY.A', 'CY.B-CB.A', 'CB.B-V.B', 'CB.X-CY.A')];
+
+  it('中位時穩穩托住重負載不下滑（下滑小於 0.5 mm）', () => {
+    const sim = build([PU, RV, G1, V43, CB, CY], hoses, pull, { RV: 70, CB: 55 });
+    sim.setPump(true);
+    // 初始伸出一點點並置於中位
+    sim.setCmd('V', 0);
+    measure(sim, 0.5);
+    const hold = measure(sim, 5);
+    expect(Math.abs(hold.cyl('CY').from - hold.cyl('CY').to)).toBeLessThan(0.5);
+    expect(hold.p('CY.B').avg).toBeGreaterThan(35);
+    expect(hold.p('CY.B').avg).toBeLessThan(44);
+  });
+
+  it('先導口協助平穩下降：無氣穴，速度受進油流量控制（約 80 mm/s）', () => {
+    const sim = build([PU, RV, G1, V43, CB, CY], hoses, pull, { RV: 70, CB: 55 });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    const down = measure(sim, 1.5);
+    expect(down.cyl('CY').cav).toBe(false);
+    expect(down.cyl('CY').speed).toBeGreaterThan(70);
+    expect(down.cyl('CY').speed).toBeLessThan(95);
+    // 進油側無桿腔壓力維持正壓且低壓（約 3~8 bar），無氣穴且省能
+    expect(down.p('CY.A').avg).toBeGreaterThan(1);
+    expect(down.p('CY.A').avg).toBeLessThan(10);
+  });
+
+  it('無配衡閥時重負載失控下拉產生嚴重氣穴', () => {
+    const noCB = [...base, ...hose('PU.P-V.P', 'V.T-PU.T', 'V.A-CY.A', 'CY.B-V.B')];
+    const sim = build([PU, RV, G1, V43, CY], noCB, pull, { RV: 70 });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    const bad = measure(sim, 0.5);
+    expect(bad.cyl('CY').cav).toBe(true);
+    expect(bad.cyl('CY').speed).toBeGreaterThan(150);
+  });
+
+  it('先導口未接時：泵必須施加顯著更高壓力克服全背壓才能推進', () => {
+    const noPilot = [...base, ...hose('PU.P-V.P', 'V.T-PU.T', 'V.A-CY.A', 'CY.B-CB.A', 'CB.B-V.B')];
+    const sim = build([PU, RV, G1, V43, CB, CY], noPilot, pull, { RV: 70, CB: 55 });
+    sim.setPump(true);
+    sim.setCmd('V', 1);
+    const m = measure(sim, 1.0);
+    // 沒有先導比折減，泵壓高達約 12 bar（有先導時僅 ~4 bar）
+    expect(m.p('PU.P').avg).toBeGreaterThan(10);
+  });
+
+  it('反向縮回時走單向閥旁路快速順暢回程（速度大於 120 mm/s）', () => {
+    const sim = build([PU, RV, G1, V43, CB, CY], hoses, pull, { RV: 70, CB: 55 });
+    sim.setPump(true);
+    // 先推到伸出一段
+    sim.setCmd('V', 1);
+    measure(sim, 1.5);
+    // 再切到縮回
+    sim.setCmd('V', -1);
+    const ret = measure(sim, 1.0);
+    expect(-ret.cyl('CY').speed).toBeGreaterThan(120);
+  });
+});
+
 describe('油管流量', () => {
   it('兩端各只有一條管時，管裡的流量就是泵送出的流量', () => {
     const sim = build([PU, RV, G1], base);

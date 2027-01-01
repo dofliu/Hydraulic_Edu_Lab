@@ -31,6 +31,7 @@ const DP_COMP = 4 * BAR;
 const K_POCHECK = 2e-7;
 /** 溢流閥、單向閥打開後，每多 1 Pa 多流多少 */
 const G_RELIEF = 1e-9;
+const G_CB = 1.2e-9;
 const G_CHECK = 5e-10;
 /** 方向閥滑軸的內漏（每個相鄰油口之間） */
 const G_LEAK = 3e-14;
@@ -40,6 +41,8 @@ const G_PUMP = 2e-13;
 const P_CRACK = 0.5 * BAR;
 /** 液控單向閥：先導面積是閥座的幾倍 */
 const PILOT_RATIO = 3;
+/** 配衡閥：外部先導面積與主閥座之先導比（3:1） */
+const PILOT_RATIO_CB = 3;
 /** 缸的黏性阻力（N·s/m）與油封摩擦（N） */
 const B_CYL = 2000;
 const F_SEAL = 40;
@@ -224,7 +227,7 @@ export class Sim {
     this.settings[id] = value;
   }
   private setting(c: Comp): number {
-    return this.settings[c.id] ?? c.set ?? (c.kind === 'relief' ? 100 : 100);
+    return this.settings[c.id] ?? c.set ?? (c.kind === 'relief' || c.kind === 'counterbalance' ? 50 : 100);
   }
 
   /* ---------- 計算 ---------- */
@@ -347,6 +350,19 @@ export class Sim {
         const back = p[n[1]] > p[n[0]] ? this.orifice(K_POCHECK * u, n[1], n[0]) : 0;
         el.q = free - back;
         el.s = u;
+        break;
+      }
+      case 'counterbalance': {
+        // 配衡閥：A 往 B 為受外部先導控制的背壓溢流閥座；B 往 A 為自由回流的單向閥
+        // 外部先導口 X 降低開啟所需的 A 口壓力：P_crack_eff = max(0, P_set - PILOT_RATIO_CB * (p[X] - p[B]))
+        const pSet = this.setting(el.c) * BAR;
+        const dpPilot = Math.max(0, p[n[2]] - p[n[1]]);
+        const pCrackEff = Math.max(0, pSet - PILOT_RATIO_CB * dpPilot);
+        const forward = this.seat(G_CB, n[0], n[1], pCrackEff);
+        // 單向閥旁路：B 往 A 自由通過
+        const reverse = this.seat(G_CHECK, n[1], n[0], P_CRACK);
+        el.q = forward - reverse;
+        el.s = clamp((p[n[0]] - p[n[1]] - pCrackEff) / (5 * BAR), 0, 1);
         break;
       }
       case 'dcv32':
@@ -530,6 +546,7 @@ export class Sim {
         case 'flowctl':
         case 'pcflow':
         case 'pocheck':
+        case 'counterbalance':
           through('A', 'B', el.q);
           break;
         case 'cyl':

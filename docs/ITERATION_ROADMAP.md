@@ -23,7 +23,7 @@
   - Shorts 影片：`shorts/C-05-differential-circuit.mp4`
 
 ### E 壓力控制
-- [ ] **E-01 配衡閥：穩穩放下重物（Counterbalance Valve）**
+- [x] **E-01 配衡閥：穩穩放下重物（Counterbalance Valve）**
   - 觀念：垂直負載在出口加外部先導配衡閥建立背壓，防止失控墜落與氣穴，下降平穩不抖動。
   - 引擎／畫面：新增配衡閥元件（`counterbalance`，含單向閥旁路與先導口 X）與 ISO 符號，搭配 `ram` 機台。
   - Shorts 影片：`shorts/E-01-counterbalance.mp4`
@@ -108,3 +108,4 @@
 | 2026-12-31 21:47 | febbe34 | C-03 旁通節流（含 5 種典型錯誤與雙語）＋建立 30s YouTube Shorts 自動動畫產線 | `shorts/C-03-bypass-throttle.mp4`（英文版，1080×1920, 30s, 2.7 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | vitest 91/91、build、smoke 173/173、ffprobe + 6 影格目視確認 | C-04 調速閥（壓力補償流量閥） |
 | 2027-01-01 00:35 | 30a862b | C-04 調速閥：負載變了速度不變（新增 pcflow 元件／ISO 符號／5 種典型錯誤與雙語） | `shorts/C-04-flow-regulator.mp4`（英文版，1080×1920, 30s, 3.2 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 101/101、i18n 422 句全通過、ffprobe + 6 影格與響應式目視確認 | C-05 差動迴路（快速前進） |
 | 2027-01-01 04:47 | b0db1f5 | C-05 差動迴路：快速前進（3/2 閥／差動接線／負載失速對比／5 種典型錯誤與雙語） | `shorts/C-05-differential-circuit.mp4`（英文版，1080×1920, 30s, 2.7 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 111/111、i18n 453 句全通過、ffprobe + 6 影格確認（211 mm/s 快速前進、2500 N 失速） | E-01 配衡閥（穩穩放下重物） |
+| 2027-01-01 08:45 | 1fc43d7 | E-01 配衡閥：穩穩放下重物（新增 counterbalance 元件／3:1 先導／ISO 符號／5 種典型錯誤與雙語） | `shorts/E-01-counterbalance.mp4`（英文版，1080×1920, 30s, 2.9 MB，NCUT 劉瑞弘實驗室署名、無 GitHub 網址） | bun test 125/125、i18n 500 句全通過、smoke 210/210、ffprobe + 6 影格確認（83 mm/s 平穩下降、中位零漂移） | E-02 順序閥（先夾緊再加工） |

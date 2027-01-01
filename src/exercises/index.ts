@@ -2,18 +2,19 @@
 import { tr } from '../i18n';
 import type { Step } from '../sim/check';
 import type { Comp } from '../sim/types';
-import { FEED, G1, PU, RV, SUPPLY, SUPPLY_T, TK, f0, f1, h, need, note, type Exercise, type UnitId } from './types';
+import { CB, FEED, G1, PU, RV, SUPPLY, SUPPLY_T, TK, f0, f1, h, need, note, type Exercise, type UnitId } from './types';
 
 export const UNITS: { id: UnitId; title: string; text: string }[] = [
   { id: 'A', title: tr('動力與壓力'), text: tr('泵只負責送油，壓力是負載頂出來的。先學會用溢流閥把壓力關在安全範圍裡。') },
   { id: 'B', title: tr('方向控制'), text: tr('用方向閥決定油往哪邊走：伸出、縮回、停在半路，還有停下來時泵要不要休息。') },
   { id: 'C', title: tr('速度控制'), text: tr('速度由流量決定。節流閥裝在進油還是回油，遇到會自己往下掉的負載差很多。') },
   { id: 'D', title: tr('負載保持'), text: tr('滑軸閥一定會內漏。要讓負載長時間停住不下滑，得靠閥座式的閥。') },
+  { id: 'E', title: tr('壓力控制'), text: tr('用壓力閥調配各支路的壓力：配衡防墜、順序動作、減壓夾緊與蓄壓保壓。') },
 ];
 
 /** 之後要做的單元，先列在首頁讓老師與學生知道課程的全貌 */
 export const PLANNED: { title: string; items: string[] }[] = [
-  { title: tr('壓力控制'), items: [tr('配衡閥：穩穩放下重物'), tr('順序閥：先夾緊再加工'), tr('減壓閥：一個泵兩種壓力'), tr('蓄壓器：保壓與緊急動力')] },
+  { title: tr('壓力控制'), items: [tr('順序閥：先夾緊再加工'), tr('減壓閥：一個泵兩種壓力'), tr('蓄壓器：保壓與緊急動力')] },
   { title: tr('電氣油壓'), items: [tr('電磁閥與極限開關'), tr('單一循環與連續往復'), tr('兩支缸的順序動作'), tr('用 PLC 控制油壓')] },
   { title: tr('故障診斷'), items: [tr('壓力上不去'), tr('缸不動或太慢'), tr('負載下滑'), tr('油溫過高')] },
   { title: tr('綜合案例'), items: [tr('油壓沖床'), tr('堆高機升降'), tr('夾緊與鑽孔'), tr('風力機的油壓變槳與煞車')] },
@@ -1077,5 +1078,140 @@ const D01: Exercise = {
   ],
 };
 
-export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01];
+const E01: Exercise = {
+  id: 'E-01',
+  unit: 'E',
+  title: tr('配衡閥：穩穩放下重物'),
+  brief: tr('立式壓床吊著 2000 N 重物下壓，用先導式配衡閥建立背壓防墜與消除氣蝕。'),
+  story: tr(
+    '立式壓床或吊臂的滑塊極重（2000 N 下壓負載）。下行時負載自重會拉著活塞往前衝，如果沒有配衡閥在回油路建立背壓，進油追不上活塞速度會產生嚴重的氣蝕（真空負壓），更會失控墜落。利用先導式配衡閥設定 55 bar 背壓穩穩托住負載，並以 3:1 先導比引導平穩下行，縮回時則經由內建單向閥快速抬升。'
+  ),
+  goals: [
+    tr('下行受控平穩（速度 70～95 mm/s，無氣蝕失速）'),
+    tr('方向閥回中位可靠托住負載，下滑小於 0.5 mm'),
+    tr('縮回時油流經單向閥自由快速抬升（速度 > 120 mm/s）'),
+  ],
+  notes: [
+    tr('超打負載（Overrunning Load）：外力方向與活塞運動方向相同時，必須在回油路上建立背壓以防失控。'),
+    tr('配衡閥設定壓力通常為負載誘發壓力的 1.3 倍（本例負載壓約 38 bar，設定 55 bar），確保中位穩固托住。'),
+    tr('先導比（Pilot Ratio 3:1）：下行時泵只需在無桿腔建立約 4～6 bar 的先導壓力，即可頂開配衡閥，節能且平順。'),
+    tr('內建反向單向閥：活塞上升縮回時，液壓油經單向閥自由旁通，不產生額外背壓。'),
+  ],
+  size: [800, 620],
+  comps: [
+    PU(380, 520),
+    { ...RV(190, 480, 70), label: 'left' },
+    G1(190, 350),
+    TK(190, 566),
+    { id: 'V1', kind: 'dcv43', centre: 'tandem', x: 380, y: 390, name: tr('4/3 閥'), label: 'left' },
+    CB(530, 300, 55, { rot: 180, label: 'below' }),
+    cyl(680, 230, { rot: 90, label: 'right' }),
+  ],
+  fixed: [...SUPPLY_T, ...FEED],
+  loads: { CY: { force: -2000, friction: 60 } },
+  rig: { kind: 'ram', cyl: 'CY' },
+  levers: { V1: { plus: tr('下行'), minus: tr('抬升') } },
+  knobs: ['CB', 'RV'],
+  steps: () => [
+    {
+      name: tr('手把推到「下行」'),
+      act: { pump: true, cmd: { V1: 1 } },
+      run: 1.5,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        const pA = m.p('CY.A').end;
+        return [
+          need(!m.fault, tr('系統壓力正常受控'), tr('系統超壓跳脫：配衡閥可能反接或先導口未接')),
+          need(c.to > 80, tr('壓床滑塊平穩下行（目前位置 {0} mm）', f0(c.to)), tr('滑塊沒有正常下行')),
+          need(
+            !c.cav && c.speed > 65 && c.speed < 110,
+            tr('下行速度 {0} mm/s，先導口引導受控平穩，無氣蝕失速', f0(c.speed)),
+            c.cav
+              ? tr('下行發生氣蝕（進油追不上負載）：回油路必須加裝配衡閥產生背壓')
+              : tr('下行速度異常（{0} mm/s）：檢查配衡閥先導口 X 是否接到進油管', f0(c.speed))
+          ),
+          need(pA > 0.5, tr('進油腔壓力為正（{0} bar），油膜飽滿', f1(pA)), tr('進油腔出現真空負壓')),
+          need(
+            pA < 8.0,
+            tr('下行先導進油壓力僅 {0} bar，平順節能', f1(pA)),
+            tr('下行進油壓力高達 {0} bar：先導口 X 未接或壓力不足，需泵高壓硬頂', f1(pA))
+          ),
+        ];
+      },
+    },
+    { name: tr('手把回到中位'), act: { cmd: { V1: 0 } }, run: 0.5 },
+    {
+      name: tr('中位可靠支撐 3 秒'),
+      run: 3.0,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        const drop = Math.abs(c.to - c.from);
+        const pB = m.p('CY.B').end;
+        return [
+          need(
+            drop < 0.5,
+            tr('3 秒後下滑僅 {0} mm，配衡閥完全閉鎖托住重載', f1(drop)),
+            tr('中位下滑過大（{0} mm）：配衡閥設定壓力可能低於負載壓力（38 bar）或閥門反接', f1(drop))
+          ),
+          need(pB > 32, tr('有桿腔保持背壓 {0} bar 支撐負載', f0(pB)), tr('支撐壓力不足')),
+        ];
+      },
+    },
+    {
+      name: tr('手把拉到「抬升」'),
+      act: { cmd: { V1: -1 } },
+      run: 1.5,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        const v = Math.abs(c.speed);
+        return [
+          need(c.to < 30, tr('滑塊順利抬升復位（目前位置 {0} mm）', f0(c.to)), tr('滑塊無法抬升')),
+          need(v > 110, tr('油流經單向閥自由旁通，抬升速度達 {0} mm/s', f0(v)), tr('抬升速度偏慢：檢查單向閥旁通方向')),
+        ];
+      },
+    },
+  ],
+  solution: {
+    hoses: [h('V1.A', 'CY.A'), h('CY.B', 'CB.A'), h('CB.B', 'V1.B'), h('CB.X', 'CY.A')],
+    settings: { CB: 55, RV: 70 },
+  },
+  guide: [
+    {
+      text: tr('方向閥的 A 口接到油壓缸的 A 口（無桿腔）'),
+      why: tr('下行推動滑塊的主進油路。'),
+      focus: ['V1.A', 'CY.A'],
+      done: (c) => c.joined('V1.A', 'CY.A'),
+    },
+    {
+      text: tr('油壓缸的 B 口（有桿腔）接到配衡閥的 A 口'),
+      why: tr('負載重力誘發的油壓進入配衡閥 A 口，平常被錐閥閥座牢牢擋住。'),
+      focus: ['CY.B', 'CB.A'],
+      done: (c) => c.joined('CY.B', 'CB.A'),
+    },
+    {
+      text: tr('配衡閥的 B 口接到方向閥的 B 口'),
+      why: tr('下行時開啟的背壓油流回方向閥 T 回油箱；抬升時進油則由此進入經單向閥自由旁通。'),
+      focus: ['CB.B', 'V1.B'],
+      done: (c) => c.joined('CB.B', 'V1.B'),
+    },
+    {
+      text: tr('配衡閥的先導口 X 接到下行進油管（CY.A）'),
+      why: tr('下行時利用進油壓力以 3:1 先導比協助頂開配衡閥，實現節能平順受控。'),
+      focus: ['CB.X', 'CY.A'],
+      done: (c) => c.joined('CB.X', 'CY.A') || c.joined('CB.X', 'V1.A'),
+    },
+    {
+      text: tr('設定配衡閥 55 bar（負載壓約 38 bar 的 1.3 倍）'),
+      why: tr('設定過低會下滑失控，過高則需要極大先導壓力。'),
+      done: (c) => c.setting('CB') >= 50 && c.setting('CB') <= 65,
+    },
+    {
+      text: tr('啟動泵，測試下行、中位可靠支撐與抬升'),
+      done: (c) => c.pumpOn || c.passed,
+    },
+    checkStep,
+  ],
+};
+
+export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01, E01];
 export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id);
