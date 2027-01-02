@@ -139,6 +139,12 @@ const WRONG: [string, string, () => Work, string][] = [
   ['F-02', 'LS1 原點開關未接通', () => ({ hoses: sol('F-02').hoses, settings: { LS1: 0, LS2: 1, AUTO: 1 } }), 'LS1 原點開關'],
   ['F-02', 'LS2 終點開關未接通（撞底溢流）', () => ({ hoses: sol('F-02').hoses, settings: { LS1: 1, LS2: 0, AUTO: 1 } }), 'LS2 終點極限開關未接通'],
   ['F-02', '停在單次模式（未切連續往復）', () => ({ hoses: sol('F-02').hoses, settings: { LS1: 1, LS2: 1, AUTO: 0 } }), '單次循環'],
+  ['F-03', '記憶繼電器未啟用（a1/b1 訊號重疊衝突）', () => ({ hoses: sol('F-03').hoses, settings: { MEM: 0, LS3: 1, LS4: 1 } }), '訊號重疊衝突'],
+  ['F-03', 'b1 極限開關未接通（B 缸撞底溢流）', () => ({ hoses: sol('F-03').hoses, settings: { MEM: 1, LS3: 1, LS4: 0 } }), 'b1 極限開關未接通'],
+  ['F-03', 'b0 極限開關未接通（A 缸無法退回）', () => ({ hoses: sol('F-03').hoses, settings: { MEM: 1, LS3: 0, LS4: 1 } }), 'b0 極限開關未接通'],
+  ['F-03', 'V1 的 A、B 油管接反', () => ({ hoses: swap(sol('F-03').hoses, 'CA.A', 'CA.B'), settings: { MEM: 1, LS3: 1, LS4: 1 } }), 'V1 的 A、B'],
+  ['F-03', 'V2 的 A、B 油管接反', () => ({ hoses: swap(sol('F-03').hoses, 'CB.A', 'CB.B'), settings: { MEM: 1, LS3: 1, LS4: 1 } }), 'V2 的 A、B'],
+  ['F-03', 'V2.T 回油管未接', () => ({ hoses: without(sol('F-03').hoses, 'V2.T', 'PU.T'), settings: { MEM: 1, LS3: 1, LS4: 1 } }), 'B 缸沒有伸出'],
 ];
 
 describe('典型錯誤', () => {

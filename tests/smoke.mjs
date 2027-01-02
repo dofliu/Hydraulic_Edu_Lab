@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 
 const PORT = 4178;
 const base = `http://localhost:${PORT}/`;
-const IDS = ['A-01', 'A-02', 'B-01', 'B-02', 'B-03', 'C-01', 'C-02', 'C-03', 'C-04', 'C-05', 'D-01', 'E-01', 'E-02', 'E-03', 'E-04', 'F-01', 'F-02'];
+const IDS = ['A-01', 'A-02', 'B-01', 'B-02', 'B-03', 'C-01', 'C-02', 'C-03', 'C-04', 'C-05', 'D-01', 'E-01', 'E-02', 'E-03', 'E-04', 'F-01', 'F-02', 'F-03'];
 
 let server;
 try {
@@ -170,7 +170,7 @@ for (const locale of ['zh-TW', 'en-US'])
     const page = await open(locale, w, h);
     await go(page, '#home');
     ok((await overflow(page)) <= 0, `[${locale} ${w}] 首頁橫向溢出 ${await overflow(page)}px`);
-    for (const id of ['A-01', 'B-03', 'C-02', 'D-01', 'E-01', 'F-02']) {
+    for (const id of ['A-01', 'B-03', 'C-02', 'D-01', 'E-01', 'F-02', 'F-03']) {
       await go(page, `#${id}`);
       ok((await overflow(page)) <= 0, `[${locale} ${w}] ${id} 實習台分頁橫向溢出 ${await overflow(page)}px`);
       ok(await page.locator('.ws-safety').isVisible(), `[${locale} ${w}] ${id} 安全聲明`);

@@ -821,6 +821,46 @@
     bottom: 24px;
   }
 }
+.rig-meter .meter-warn {
+  background: #fde6df;
+}
+.rig-meter .meter-warn dd {
+  color: #8a2413;
+}
+.rig-meter .meter-span {
+  grid-column: 1 / -1;
+}
+.seq-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.seq-track span {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #ecebe4;
+  color: #55626a;
+  font-size: 13px;
+  font-weight: 700;
+}
+.seq-track span.on {
+  background: #0c7550;
+  color: #ffffff;
+}
+.seq-track span.done {
+  background: #d6f5e7;
+  color: #0b4e37;
+}
+.seq-track span.bad {
+  background: #b3301a;
+  color: #ffffff;
+}
+.seq-track small {
+  margin-left: auto;
+  font-weight: 600;
+}
 @media (prefers-reduced-motion: reduce) {
   .cheer-card,
   .cheer-burst i {

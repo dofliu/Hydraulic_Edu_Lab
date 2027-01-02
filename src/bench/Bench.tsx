@@ -119,24 +119,37 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
       case 'cyl':
       case 'cyl1':
         return `${sim.mm(c.id).toFixed(0)} / ${sim.strokeMm(c.id).toFixed(0)} mm`;
-      case 'dcv42sol':
+      case 'dcv42sol': {
+        const el = liveOf(c).electro;
+        if (c.id === 'V2') {
+          if (el?.signalConflict) return tr('Y3+Y4 衝突！');
+          return el?.y4 || sim.spool(c.id) < -0.25 ? tr('Y4 縮回保持') : tr('Y3 伸出保持');
+        }
         return c.coil === 'double'
-          ? liveOf(c).electro?.y2 || sim.spool(c.id) < -0.25
+          ? el?.y2 || sim.spool(c.id) < -0.25
             ? tr('Y2 縮回保持')
             : tr('Y1 伸出保持')
           : sim.spool(c.id) > 0.25
             ? tr('Y1 通電')
             : tr('彈簧復歸');
+      }
       case 'limit':
         return `${c.stroke ?? 180} mm`;
-      case 'relay':
+      case 'relay': {
+        const el = sim.electro();
+        if (c.relayMode === 'seq2') {
+          if (el.signalConflict) return tr('訊號重疊衝突！');
+          const lbl = [tr('待機'), 'A+', 'B+', 'B−', 'A−'][el.seqStep ?? 0] ?? tr('待機');
+          return tr('{0} · 循環 {1}', lbl, el.cycles);
+        }
         return c.relayMode === 'recip'
-          ? sim.electro().latch
-            ? tr('連續 · 循環 {0}', sim.electro().cycles)
-            : tr('單次 · 循環 {0}', sim.electro().cycles)
-          : sim.electro().k1
+          ? el.latch
+            ? tr('連續 · 循環 {0}', el.cycles)
+            : tr('單次 · 循環 {0}', el.cycles)
+          : el.k1
             ? tr('K1 激磁')
             : tr('K1 斷電');
+      }
       default:
         return '';
     }

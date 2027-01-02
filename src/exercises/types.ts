@@ -129,16 +129,16 @@ export const CK = (x: number, y: number, opt?: { rot?: number; flip?: boolean; l
   name: tr('單向閥'),
   ...opt,
 });
-export const DSOL = (x: number, y: number, coil: 'single' | 'double' = 'single', opt?: { label?: 'left' | 'right' | 'above' | 'below' }): Comp => ({
-  id: 'V1',
+export const DSOL = (x: number, y: number, coil: 'single' | 'double' = 'single', opt?: { id?: string; name?: string; label?: 'left' | 'right' | 'above' | 'below' }): Comp => ({
+  id: opt?.id ?? 'V1',
   kind: 'dcv42sol',
   x,
   y,
   coil,
-  name: coil === 'double' ? tr('4/2 雙電磁閥') : tr('4/2 單電磁閥'),
-  ...opt,
+  name: opt?.name ?? (coil === 'double' ? tr('4/2 雙電磁閥') : tr('4/2 單電磁閥')),
+  label: opt?.label,
 });
-export const RELAY = (x: number, y: number, set = 0, opt?: { id?: string; name?: string; relayMode?: 'latch' | 'recip' }): Comp => ({
+export const RELAY = (x: number, y: number, set = 0, opt?: { id?: string; name?: string; relayMode?: 'latch' | 'recip' | 'seq2' }): Comp => ({
   id: opt?.id ?? 'K1',
   kind: 'relay',
   x,

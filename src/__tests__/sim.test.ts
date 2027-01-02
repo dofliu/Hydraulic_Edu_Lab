@@ -731,6 +731,100 @@ describe('雙電磁閥單次循環與連續往復（F-02）', () => {
   });
 });
 
+describe('F-03 兩支缸順序動作與訊號重疊消除', () => {
+  const V1: Comp = { ...at, id: 'V1', kind: 'dcv42sol', coil: 'double' };
+  const V2: Comp = { ...at, id: 'V2', kind: 'dcv42sol', coil: 'double' };
+  const CA: Comp = { ...at, id: 'CA', kind: 'cyl', bore: 32, rod: 20, stroke: 100 };
+  const CB: Comp = { ...at, id: 'CB', kind: 'cyl', bore: 32, rod: 20, stroke: 120 };
+  const LS1: Comp = { ...at, id: 'LS1', kind: 'limit', stroke: 8, set: 1 };
+  const LS2: Comp = { ...at, id: 'LS2', kind: 'limit', stroke: 92, set: 1 };
+  const LS3: Comp = { ...at, id: 'LS3', kind: 'limit', stroke: 8, set: 0 };
+  const LS4: Comp = { ...at, id: 'LS4', kind: 'limit', stroke: 112, set: 0 };
+  const MEM: Comp = { ...at, id: 'MEM', kind: 'relay', relayMode: 'seq2', set: 0 };
+  const hoses = [
+    ...base,
+    ...hose('PU.P-V1.P', 'V1.T-PU.T', 'V1.A-CA.A', 'V1.B-CA.B', 'PU.P-V2.P', 'V2.T-PU.T', 'V2.A-CB.A', 'V2.B-CB.B'),
+  ];
+  const loads = { CA: { force: 0, friction: 600 }, CB: { force: 0, friction: 600 } };
+
+  it('記憶繼電器啟用：完整依序執行 A+ → B+ → B− → A− 並回到原點', () => {
+    const sim = build([PU, RV, G1, V1, V2, CA, CB, LS1, LS2, LS3, LS4, MEM], hoses, loads, { RV: 60, MEM: 1, LS3: 1, LS4: 1 });
+    sim.setPump(true);
+    sim.setPB1(true);
+    const s1 = measure(sim, 0.35);
+    expect(s1.cyl('CA').to).toBeGreaterThan(10);
+    expect(s1.cyl('CB').to).toBeLessThan(2);
+    sim.setPB1(false);
+
+    // 等待 B+ 觸發與退刀完成
+    const s2 = measure(sim, 2.8);
+    expect(s2.cyl('CA').max).toBeGreaterThanOrEqual(92);
+    expect(s2.cyl('CB').max).toBeGreaterThanOrEqual(112);
+    expect(sim.electro().signalConflict).toBe(false);
+
+    const s3 = measure(sim, 3.0);
+    expect(s3.cyl('CB').to).toBeLessThan(2);
+    expect(s3.cyl('CA').to).toBeLessThan(2);
+    expect(sim.electro().cycles).toBe(1);
+    expect(sim.electro().seqStep).toBe(0);
+    expect(sim.electro().k1).toBe(false);
+  });
+
+  it('直連模式（MEM=0）：抵達 b1 時 a1 與 b1 訊號重疊，Y3/Y4 同時激磁鎖死', () => {
+    const sim = build([PU, RV, G1, V1, V2, CA, CB, LS1, LS2, LS3, LS4, MEM], hoses, loads, { RV: 60, MEM: 0, LS3: 1, LS4: 1 });
+    sim.setPump(true);
+    sim.setPB1(true);
+    measure(sim, 0.35);
+    sim.setPB1(false);
+    measure(sim, 3.5);
+    const el = sim.electro();
+    expect(el.signalConflict).toBe(true);
+    expect(el.y3).toBe(true);
+    expect(el.y4).toBe(true);
+    expect(sim.mm('CB')).toBeGreaterThan(115);
+    expect(sim.mm('CA')).toBeGreaterThan(95);
+    expect(sim.bar('PU.P')).toBeGreaterThan(55);
+  });
+
+  it('b1（LS4）斷開：B 缸撞底停在 120 mm 並溢流發熱，無法切換 B−', () => {
+    const sim = build([PU, RV, G1, V1, V2, CA, CB, LS1, LS2, LS3, LS4, MEM], hoses, loads, { RV: 60, MEM: 1, LS3: 1, LS4: 0 });
+    sim.setPump(true);
+    sim.setPB1(true);
+    measure(sim, 0.35);
+    sim.setPB1(false);
+    measure(sim, 4.0);
+    expect(sim.mm('CB')).toBeGreaterThan(118);
+    expect(sim.electro().seqStep).toBe(2);
+    expect(sim.heatKw()).toBeGreaterThan(0.35);
+  });
+
+  it('b0（LS3）斷開：B 缸縮回後 A 缸停在 100 mm，無法執行 A−', () => {
+    const sim = build([PU, RV, G1, V1, V2, CA, CB, LS1, LS2, LS3, LS4, MEM], hoses, loads, { RV: 60, MEM: 1, LS3: 0, LS4: 1 });
+    sim.setPump(true);
+    sim.setPB1(true);
+    measure(sim, 0.35);
+    sim.setPB1(false);
+    measure(sim, 5.0);
+    expect(sim.mm('CB')).toBeLessThan(2);
+    expect(sim.mm('CA')).toBeGreaterThan(95);
+    expect(sim.electro().seqStep).toBe(3);
+  });
+
+  it('按停止鈕 PB2 可清除線圈與步驟狀態', () => {
+    const sim = build([PU, RV, G1, V1, V2, CA, CB, LS1, LS2, LS3, LS4, MEM], hoses, loads, { RV: 60, MEM: 1, LS3: 1, LS4: 1 });
+    sim.setPump(true);
+    sim.setPB1(true);
+    measure(sim, 0.35);
+    sim.setPB1(false);
+    sim.setPB2(true);
+    measure(sim, 0.1);
+    const el = sim.electro();
+    expect(el.k1).toBe(false);
+    expect(el.y1 || el.y2 || el.y3 || el.y4).toBe(false);
+    expect(el.seqStep).toBe(0);
+  });
+});
+
 describe('數值穩定', () => {
   it('穩定狀態下壓力不會自己抖動', () => {
     const V43: Comp = { ...at, id: 'V', kind: 'dcv43', centre: 'closed' };
