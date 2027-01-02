@@ -54,6 +54,23 @@ export function statusOf(ex: Exercise, sim: Sim): Verdict {
   if (ex.rig.variant === 'electro' && sim.hasElectro()) {
     const el = sim.electro();
     if (!sim.pumpOn) return ['off', tr('泵停著。接好油管後按「啟動」，再按 PB1 啟動按鈕。')];
+    if (el.seq2) {
+      if (el.signalConflict) {
+        return ['warn', tr('訊號重疊衝突！a1（A 伸出）與 b1（B 伸出）同時導通，Y3 與 Y4 對抗卡死（60 bar 溢流發熱）：請啟用「K1 記憶繼電器」')];
+      }
+      if (!el.limit4 && el.seqStep === 2 && (ex.rig.cyl2 ? sim.mm(ex.rig.cyl2) >= 115 : false)) {
+        return ['warn', tr('b1 極限開關未接通！B 缸撞底並頂著溢流閥發熱（{0} kW），無法切換 B−', sim.heatKw().toFixed(2))];
+      }
+      if (!el.limit3 && el.seqStep === 3 && (ex.rig.cyl2 ? sim.mm(ex.rig.cyl2) <= 2 : false)) {
+        return ['warn', tr('b0 極限開關未接通！B 缸已縮回，但 A 缸卡在伸出端無法執行 A−')];
+      }
+      if (el.seqStep === 1) return ['on', tr('步驟 1/4（A+）：Y1 通電，A 缸夾緊前進中（{0} mm/s）', n0(Math.abs(v)))];
+      if (el.seqStep === 2) return ['on', tr('步驟 2/4（B+）：a1 觸發 Y3，B 缸加工前進中（{0} mm/s）', n0(Math.abs(ex.rig.cyl2 ? sim.mmps(ex.rig.cyl2) : 0)))];
+      if (el.seqStep === 3) return ['on', tr('步驟 3/4（B−）：b1 切換 K1 記憶繼電器消重疊，Y4 退回 B 缸中')];
+      if (el.seqStep === 4) return ['on', tr('步驟 4/4（A−）：b0 觸發 Y2，A 缸鬆開退回原點中')];
+      if (el.cycles > 0) return ['on', tr('完成 A+ B+ B− A− 四步循環（共 {0} 次），雙缸停在原點待機', el.cycles)];
+      return ['on', el.latch ? tr('待機中（a0、b0 就緒）：K1 記憶繼電器已啟用，按 PB1 啟動 A+ B+ B− A−') : tr('警告：記憶繼電器未啟用（直連模式），執行到 B+ 終點時會發生訊號重疊衝突')];
+    }
     if (el.recip) {
       if (!el.limit && x <= 2) {
         return ['warn', tr('LS1（原點 {0} mm）未接通！按 PB1 無法確認原點啟動伸出', n0(el.lsMm))];

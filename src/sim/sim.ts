@@ -103,26 +103,39 @@ export class Sim {
   private readonly hoses: Hose[];
   /** 每條油管的流量怎麼由油口流量加總而來 */
   private hosePlan: { sign: number; ports: PortRef[] }[] = [];
-  /** 電氣油壓控制狀態（PB1/PB2 按鈕、K1 繼電器、Y1/Y2 線圈、LS1/LS2 極限開關、循環次數） */
+  /** 電氣油壓控制狀態（PB1/PB2 按鈕、K1 繼電器、Y1~Y4 線圈、LS1~LS4 極限開關、步驟與循環次數） */
   pb1 = false;
   pb2 = false;
   k1 = false;
   y1 = false;
   y2 = false;
+  y3 = false;
+  y4 = false;
   lsActive = false;
   ls2Active = false;
+  ls3Active = false;
+  ls4Active = false;
   lsTripped = false;
   cycles = 0;
+  seqStep = 0;
+  signalConflict = false;
   private cycleArmed = false;
   private pb1PulseUntil = -1;
   private readonly hasRelay: boolean;
   private readonly recip: boolean;
+  private readonly seq2: boolean;
   private readonly hasLimit: boolean;
   private readonly hasLimit2: boolean;
+  private readonly hasLimit3: boolean;
+  private readonly hasLimit4: boolean;
   private readonly limitPos: number;
   private readonly limit2Pos: number;
+  private readonly limit3Pos: number;
+  private readonly limit4Pos: number;
   private readonly solValveId: string | null;
+  private readonly solValve2Id: string | null;
   private readonly electroCylId: string | null;
+  private readonly electroCyl2Id: string | null;
 
   constructor(circuit: Circuit, carry?: Sim) {
     this.hoses = circuit.hoses;
@@ -162,16 +175,25 @@ export class Sim {
     const relayComp = circuit.comps.find((c) => c.kind === 'relay');
     const limitComp = circuit.comps.find((c) => c.kind === 'limit' && c.id === 'LS1') ?? circuit.comps.find((c) => c.kind === 'limit');
     const limit2Comp = circuit.comps.find((c) => c.kind === 'limit' && c.id === 'LS2');
-    const solComp = circuit.comps.find((c) => c.kind === 'dcv42sol');
-    const cylComp = circuit.comps.find((c) => c.kind === 'cyl' || c.kind === 'cyl1');
+    const limit3Comp = circuit.comps.find((c) => c.kind === 'limit' && c.id === 'LS3');
+    const limit4Comp = circuit.comps.find((c) => c.kind === 'limit' && c.id === 'LS4');
+    const solComps = circuit.comps.filter((c) => c.kind === 'dcv42sol');
+    const cylComps = circuit.comps.filter((c) => c.kind === 'cyl' || c.kind === 'cyl1');
     this.hasRelay = Boolean(relayComp);
     this.recip = relayComp?.relayMode === 'recip';
+    this.seq2 = relayComp?.relayMode === 'seq2';
     this.hasLimit = Boolean(limitComp);
     this.hasLimit2 = Boolean(limit2Comp);
-    this.limitPos = (limitComp?.stroke ?? (this.recip ? 10 : 180)) / 1000;
-    this.limit2Pos = (limit2Comp?.stroke ?? 180) / 1000;
-    this.solValveId = solComp?.id ?? null;
-    this.electroCylId = cylComp?.id ?? null;
+    this.hasLimit3 = Boolean(limit3Comp);
+    this.hasLimit4 = Boolean(limit4Comp);
+    this.limitPos = (limitComp?.stroke ?? (this.seq2 ? 8 : this.recip ? 10 : 180)) / 1000;
+    this.limit2Pos = (limit2Comp?.stroke ?? (this.seq2 ? 92 : 180)) / 1000;
+    this.limit3Pos = (limit3Comp?.stroke ?? 8) / 1000;
+    this.limit4Pos = (limit4Comp?.stroke ?? 112) / 1000;
+    this.solValveId = solComps[0]?.id ?? null;
+    this.solValve2Id = solComps[1]?.id ?? null;
+    this.electroCylId = cylComps[0]?.id ?? null;
+    this.electroCyl2Id = cylComps[1]?.id ?? null;
 
     for (const c of circuit.comps) {
       const bore = (c.bore ?? DEFAULTS.bore) / 1000;
@@ -205,15 +227,21 @@ export class Sim {
       this.els.push(el);
       this.byId.set(c.id, el);
     }
-    if (carry && carry.hasRelay && this.hasRelay && carry.recip === this.recip) {
+    if (carry && carry.hasRelay && this.hasRelay && carry.recip === this.recip && carry.seq2 === this.seq2) {
       this.k1 = carry.k1;
       this.y1 = carry.y1;
       this.y2 = carry.y2;
+      this.y3 = carry.y3;
+      this.y4 = carry.y4;
       this.lsActive = carry.lsActive;
       this.ls2Active = carry.ls2Active;
+      this.ls3Active = carry.ls3Active;
+      this.ls4Active = carry.ls4Active;
       this.lsTripped = carry.lsTripped;
       this.cycles = carry.cycles;
       this.cycleArmed = carry.cycleArmed;
+      this.seqStep = carry.seqStep;
+      this.signalConflict = carry.signalConflict;
     }
     this.planHoses();
     this.settle();
@@ -235,6 +263,8 @@ export class Sim {
     this.lsTripped = false;
     this.cycles = 0;
     this.cycleArmed = false;
+    this.seqStep = 0;
+    this.signalConflict = false;
     this.t = 0;
   }
 
@@ -288,7 +318,7 @@ export class Sim {
     return this.hasRelay;
   }
   latchEnabled(): boolean {
-    const el = this.byId.get('K1') ?? this.byId.get('AUTO');
+    const el = this.byId.get('K1') ?? this.byId.get('AUTO') ?? this.byId.get('MEM');
     return (this.settings[el?.c.id ?? 'K1'] ?? el?.c.set ?? 0) >= 0.5;
   }
   limitEnabled(): boolean {
@@ -299,12 +329,20 @@ export class Sim {
     const el = this.byId.get('LS2');
     return (this.settings['LS2'] ?? el?.c.set ?? 0) >= 0.5;
   }
+  limit3Enabled(): boolean {
+    const el = this.byId.get('LS3');
+    return (this.settings['LS3'] ?? el?.c.set ?? 0) >= 0.5;
+  }
+  limit4Enabled(): boolean {
+    const el = this.byId.get('LS4');
+    return (this.settings['LS4'] ?? el?.c.set ?? 0) >= 0.5;
+  }
   /** 按下或放開 PB1（常開啟動按鈕） */
   setPB1(down: boolean) {
     this.pb1 = down;
     if (down) {
       this.pb1PulseUntil = -1;
-      if (!this.recip && !this.lsActive) this.lsTripped = false;
+      if (!this.recip && !this.seq2 && !this.lsActive) this.lsTripped = false;
     }
     if (this.hasRelay) this.updateElectro();
   }
@@ -312,7 +350,7 @@ export class Sim {
   pulsePB1(dur = 0.35) {
     this.pb1 = true;
     this.pb1PulseUntil = this.t + dur;
-    if (!this.recip && !this.lsActive) this.lsTripped = false;
+    if (!this.recip && !this.seq2 && !this.lsActive) this.lsTripped = false;
     if (this.hasRelay) this.updateElectro();
   }
   /** 按下或放開 PB2（常閉停止按鈕） */
@@ -324,6 +362,12 @@ export class Sim {
       this.k1 = false;
       this.y1 = false;
       if (!this.recip) this.y2 = false;
+      if (this.seq2) {
+        this.y3 = false;
+        this.y4 = false;
+        this.seqStep = 0;
+        this.signalConflict = false;
+      }
     }
     if (this.hasRelay) this.updateElectro();
   }
@@ -334,15 +378,26 @@ export class Sim {
       k1: this.k1,
       y1: this.y1,
       y2: this.y2,
+      y3: this.y3,
+      y4: this.y4,
       lsActive: this.lsActive,
       ls2Active: this.ls2Active,
+      ls3Active: this.ls3Active,
+      ls4Active: this.ls4Active,
       lsTripped: this.lsTripped,
       latch: this.latchEnabled(),
       limit: this.limitEnabled(),
       limit2: this.limit2Enabled(),
+      limit3: this.limit3Enabled(),
+      limit4: this.limit4Enabled(),
       lsMm: this.limitPos * 1000,
       ls2Mm: this.limit2Pos * 1000,
+      ls3Mm: this.limit3Pos * 1000,
+      ls4Mm: this.limit4Pos * 1000,
       recip: this.recip,
+      seq2: this.seq2,
+      seqStep: this.seqStep,
+      signalConflict: this.signalConflict,
       cycles: this.cycles,
     };
   }
@@ -353,6 +408,146 @@ export class Sim {
     }
     const cylEl = this.electroCylId ? this.byId.get(this.electroCylId) : undefined;
     const hyst = 0.004; // 4 mm 機械滾輪遲滯
+
+    if (this.seq2) {
+      // F-03 雙缸四步順序控制（A+ B+ B− A−）與訊號重疊消除（記憶繼電器 K1 分組）
+      const cylA = cylEl;
+      const cylB = this.electroCyl2Id ? this.byId.get(this.electroCyl2Id) : undefined;
+      const h2 = 0.003;
+      this.lsActive = cylA ? (this.lsActive ? cylA.x <= this.limitPos + h2 : cylA.x <= this.limitPos) : false; // a0
+      this.ls2Active = cylA ? (this.ls2Active ? cylA.x >= this.limit2Pos - h2 : cylA.x >= this.limit2Pos) : false; // a1
+      this.ls3Active = cylB ? (this.ls3Active ? cylB.x <= this.limit3Pos + h2 : cylB.x <= this.limit3Pos) : false; // b0
+      this.ls4Active = cylB ? (this.ls4Active ? cylB.x >= this.limit4Pos - h2 : cylB.x >= this.limit4Pos) : false; // b1
+
+      const a0 = this.lsActive;
+      const a1 = this.ls2Active;
+      const b0 = this.ls3Active;
+      const b1 = this.ls4Active;
+      const memOn = this.latchEnabled();
+      const b0Wired = this.hasLimit3 ? this.limit3Enabled() : true;
+      const b1Wired = this.hasLimit4 ? this.limit4Enabled() : true;
+
+      if (this.pb2) {
+        this.k1 = false;
+        this.y1 = false;
+        this.y2 = false;
+        this.y3 = false;
+        this.y4 = false;
+        this.seqStep = 0;
+        this.signalConflict = false;
+      } else if (memOn) {
+        // 記憶繼電器消重疊：Group 1 (K1=0) 負責 A+、B+；Group 2 (K1=1) 負責 B−、A−
+        this.signalConflict = false;
+        if (this.seqStep === 0) {
+          this.k1 = false;
+          this.y1 = false;
+          this.y2 = false;
+          this.y3 = false;
+          this.y4 = false;
+          if (this.pb1 && a0 && b0) {
+            this.seqStep = 1;
+            this.y1 = true;
+          }
+        } else if (this.seqStep === 1) {
+          this.y1 = true;
+          this.y2 = false;
+          this.y3 = false;
+          this.y4 = false;
+          if (a1) {
+            this.seqStep = 2;
+            this.y1 = false;
+            this.y3 = true;
+          }
+        } else if (this.seqStep === 2) {
+          this.y1 = false;
+          this.y2 = false;
+          this.y3 = true;
+          this.y4 = false;
+          if (b1 && b1Wired) {
+            this.lsTripped = true;
+            this.k1 = true;
+            this.seqStep = 3;
+            this.y3 = false;
+            this.y4 = true;
+          }
+        } else if (this.seqStep === 3) {
+          this.k1 = true;
+          this.y1 = false;
+          this.y2 = false;
+          this.y3 = false;
+          this.y4 = true;
+          if (b0 && b0Wired) {
+            this.seqStep = 4;
+            this.y4 = false;
+            this.y2 = true;
+          }
+        } else if (this.seqStep === 4) {
+          this.k1 = true;
+          this.y1 = false;
+          this.y2 = true;
+          this.y3 = false;
+          this.y4 = false;
+          if (a0) {
+            this.k1 = false;
+            this.y2 = false;
+            this.seqStep = 0;
+            this.cycles += 1;
+          }
+        }
+      } else {
+        // 直連無記憶繼電器：抵達 b1 時 a1 仍導通，導致 Y3 與 Y4 同時激磁訊號重疊鎖死
+        this.k1 = false;
+        if (this.seqStep === 0) {
+          this.y1 = false;
+          this.y2 = false;
+          this.y3 = false;
+          this.y4 = false;
+          this.signalConflict = false;
+          if (this.pb1 && a0 && b0) {
+            this.seqStep = 1;
+            this.y1 = true;
+          }
+        } else if (this.seqStep === 1) {
+          this.y1 = true;
+          this.y2 = false;
+          this.y3 = false;
+          this.y4 = false;
+          this.signalConflict = false;
+          if (a1) {
+            this.seqStep = 2;
+            this.y1 = false;
+            this.y3 = true;
+          }
+        } else if (this.seqStep === 2) {
+          this.y1 = false;
+          this.y2 = false;
+          this.y3 = a1;
+          this.y4 = b1 && b1Wired;
+          if (this.y3 && this.y4) {
+            this.lsTripped = true;
+            this.signalConflict = true;
+          }
+        }
+      }
+
+      if (this.solValveId) {
+        const v1 = this.byId.get(this.solValveId);
+        if (v1 && v1.c.kind === 'dcv42sol') {
+          if (this.y1 && !this.y2) v1.cmd = 1;
+          else if (this.y2 && !this.y1) v1.cmd = -1;
+          else v1.cmd = 0;
+        }
+      }
+      if (this.solValve2Id) {
+        const v2 = this.byId.get(this.solValve2Id);
+        if (v2 && v2.c.kind === 'dcv42sol') {
+          if (this.y3 && !this.y4) v2.cmd = 1;
+          else if (this.y4 && !this.y3) v2.cmd = -1;
+          else v2.cmd = 0;
+        }
+      }
+      return;
+    }
 
     if (this.recip) {
       // F-02 雙電磁閥單次循環與連續往復控制：LS1（原點 <= 10 mm）觸發 Y1，LS2（終點 >= 180 mm）觸發 Y2

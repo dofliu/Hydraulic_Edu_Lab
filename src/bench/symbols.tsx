@@ -25,15 +25,26 @@ export interface Live {
     k1: boolean;
     y1: boolean;
     y2?: boolean;
+    y3?: boolean;
+    y4?: boolean;
     lsActive: boolean;
     ls2Active?: boolean;
+    ls3Active?: boolean;
+    ls4Active?: boolean;
     lsTripped: boolean;
     latch: boolean;
     limit: boolean;
     limit2?: boolean;
+    limit3?: boolean;
+    limit4?: boolean;
     lsMm: number;
     ls2Mm?: number;
+    ls3Mm?: number;
+    ls4Mm?: number;
     recip?: boolean;
+    seq2?: boolean;
+    seqStep?: number;
+    signalConflict?: boolean;
     cycles?: number;
   };
 }
@@ -387,10 +398,14 @@ export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement
       );
     }
     case 'dcv42sol': {
-      const y1On = live.spool > 0.25 || Boolean(live.electro?.y1);
-      const y2On = (live.spool < -0.25 || Boolean(live.electro?.y2)) && c.coil === 'double';
+      const isV2 = c.id === 'V2';
+      const y1On = isV2 ? Boolean(live.electro?.y3) : live.spool > 0.25 || Boolean(live.electro?.y1);
+      const y2On = isV2 ? Boolean(live.electro?.y4) : (live.spool < -0.25 || Boolean(live.electro?.y2)) && c.coil === 'double';
+      const conflict = isV2 && Boolean(live.electro?.signalConflict);
       const shift = ((live.spool + 1) / 2) * 64;
       const dbl = c.coil === 'double';
+      const lbl1 = isV2 ? 'Y3' : 'Y1';
+      const lbl2 = isV2 ? 'Y4' : 'Y2';
       return (
         <g>
           <path d="M-16,34 V24 M16,34 V24 M-16,-34 V-24 M16,-34 V-24" />
@@ -399,19 +414,19 @@ export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement
             <Box kind="cross" at={0} />
             <rect x={-96} y={-24} width={128} height={48} />
             <path d="M-32,-24 V24" />
-            {/* Solenoid Y1 (left) */}
-            <rect x={-122} y={-10} width={26} height={20} fill={y1On ? '#19C37D' : '#FFFFFF'} stroke={y1On ? '#0c7550' : INK} />
-            <path d="M-118,10 L-100,-10" stroke={y1On ? '#0c4f35' : INK} strokeWidth={1.6} />
-            <text x={-109} y={-14} textAnchor="middle" className="bn-sym-text" fontSize={10} fill={y1On ? '#0c7550' : '#4a5560'}>
-              Y1
+            {/* Solenoid Y1 / Y3 (left) */}
+            <rect x={-122} y={-10} width={26} height={20} fill={conflict ? '#E5432D' : y1On ? '#19C37D' : '#FFFFFF'} stroke={conflict ? '#8a2413' : y1On ? '#0c7550' : INK} />
+            <path d="M-118,10 L-100,-10" stroke={conflict ? '#FFFFFF' : y1On ? '#0c4f35' : INK} strokeWidth={1.6} />
+            <text x={-109} y={-14} textAnchor="middle" className="bn-sym-text" fontSize={10} fill={conflict ? '#b3301a' : y1On ? '#0c7550' : '#4a5560'}>
+              {lbl1}
             </text>
-            {/* Spring return or second solenoid Y2 (right) */}
+            {/* Spring return or second solenoid Y2 / Y4 (right) */}
             {dbl ? (
               <g>
-                <rect x={32} y={-10} width={26} height={20} fill={y2On ? '#2E6FD9' : '#FFFFFF'} stroke={y2On ? '#1b4f9c' : INK} />
-                <path d="M36,10 L54,-10" stroke={y2On ? '#FFFFFF' : INK} strokeWidth={1.6} />
-                <text x={45} y={-14} textAnchor="middle" className="bn-sym-text" fontSize={10} fill={y2On ? '#1b4f9c' : '#4a5560'}>
-                  Y2
+                <rect x={32} y={-10} width={26} height={20} fill={conflict ? '#E5432D' : y2On ? '#2E6FD9' : '#FFFFFF'} stroke={conflict ? '#8a2413' : y2On ? '#1b4f9c' : INK} />
+                <path d="M36,10 L54,-10" stroke={conflict || y2On ? '#FFFFFF' : INK} strokeWidth={1.6} />
+                <text x={45} y={-14} textAnchor="middle" className="bn-sym-text" fontSize={10} fill={conflict ? '#b3301a' : y2On ? '#1b4f9c' : '#4a5560'}>
+                  {lbl2}
                 </text>
               </g>
             ) : (
@@ -422,9 +437,24 @@ export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement
       );
     }
     case 'limit': {
-      const isLs2 = c.id === 'LS2';
-      const hit = Boolean(isLs2 ? live.electro?.ls2Active : live.electro?.lsActive);
-      const en = Boolean(isLs2 ? live.electro?.limit2 : live.electro?.limit);
+      const hit =
+        c.id === 'LS4'
+          ? Boolean(live.electro?.ls4Active)
+          : c.id === 'LS3'
+            ? Boolean(live.electro?.ls3Active)
+            : c.id === 'LS2'
+              ? Boolean(live.electro?.ls2Active)
+              : Boolean(live.electro?.lsActive);
+      const en =
+        c.id === 'LS4'
+          ? Boolean(live.electro?.limit4)
+          : c.id === 'LS3'
+            ? Boolean(live.electro?.limit3)
+            : c.id === 'LS2'
+              ? Boolean(live.electro?.limit2)
+              : live.electro?.seq2
+                ? true
+                : Boolean(live.electro?.limit);
       return (
         <g>
           {/* Mounting base & roller arm */}
@@ -458,6 +488,66 @@ export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement
       const cutCol = '#c9341b';
       const railL = -88;
       const railR = 88;
+
+      if (c.relayMode === 'seq2') {
+        const y3 = Boolean(el?.y3);
+        const y4 = Boolean(el?.y4);
+        const a0 = lsAct;
+        const a1 = ls2Act;
+        const b0 = Boolean(el?.ls3Active);
+        const b1 = Boolean(el?.ls4Active);
+        const b0En = Boolean(el?.limit3);
+        const b1En = Boolean(el?.limit4);
+        const conflict = Boolean(el?.signalConflict);
+        const step = el?.seqStep ?? 0;
+        const stepTxt = conflict ? 'CONFLICT!' : ['IDLE', 'A+', 'B+', 'B-', 'A-'][step] ?? 'IDLE';
+        const row = (ry: number, lbl: string, active: boolean, coil: string, fill: string, stroke: string, sub?: string, bad?: boolean) => (
+          <g>
+            <path d={`M${railL},${ry} H-36 M-12,${ry} H46 M78,${ry} H${railR}`} stroke={bad ? cutCol : active ? stroke : busCol} strokeWidth={2} />
+            {sub === 'OPEN' ? (
+              <path d={`M-36,${ry} H-12`} stroke="#d9930d" strokeWidth={1.8} strokeDasharray="3 3" />
+            ) : (
+              <path d={active ? `M-36,${ry} H-12` : `M-36,${ry - 6} L-12,${ry}`} stroke={bad ? cutCol : active ? stroke : INK} strokeWidth={2} />
+            )}
+            <text x={-24} y={ry - 9} textAnchor="middle" className="bn-sym-text" fontSize={7.8} fill={bad ? cutCol : active ? stroke : '#4a5560'}>
+              {sub ?? lbl}
+            </text>
+            <rect x={46} y={ry - 9} width={32} height={18} rx={3} fill={active ? fill : '#FFFFFF'} stroke={active ? stroke : INK} strokeWidth={1.8} />
+            <text x={62} y={ry + 3.5} textAnchor="middle" className="bn-sym-text" fontSize={8.5} fill={active ? '#ffffff' : INK}>
+              {coil}
+            </text>
+          </g>
+        );
+        return (
+          <g fontFamily="var(--mono)">
+            <path d={`M${railL},-66 V64 M${railR},-66 V64`} stroke={busCol} strokeWidth={2.4} />
+            <text x={railL} y={-71} textAnchor="middle" className="bn-sym-text" fontSize={9.5} fill={cutCol}>
+              +24V
+            </text>
+            <text x={railR} y={-71} textAnchor="middle" className="bn-sym-text" fontSize={9.5} fill={blueFill}>
+              0V
+            </text>
+            <text x={0} y={-70} textAnchor="middle" className="bn-sym-text" fontSize={8.5} fill={conflict ? cutCol : latch ? hotCol : '#b87600'}>
+              {latch ? 'K1 MEM ON' : 'DIRECT (OVERLAP)'}
+            </text>
+            {row(-50, 'PB1·a0·b0', y1, 'Y1', hotFill, hotCol, 'a0·b0')}
+            {row(-26, 'a1', y3, 'Y3', conflict ? '#E5432D' : hotFill, conflict ? cutCol : hotCol, conflict ? 'a1 (LOCK)' : a1 && !k1 ? 'a1' : 'a1', conflict)}
+            {row(-2, 'b1', y4, 'Y4', conflict ? '#E5432D' : blueFill, conflict ? cutCol : blueCol, !b1En ? 'OPEN' : conflict ? 'b1 (LOCK)' : 'b1', conflict)}
+            {row(22, 'b0', y2, 'Y2', blueFill, blueCol, !b0En ? 'OPEN' : 'b0')}
+            {/* K1 group indicator + step badge */}
+            <circle cx={-62} cy={50} r={9} fill={k1 ? hotFill : '#FFFFFF'} stroke={k1 ? hotCol : INK} strokeWidth={1.7} />
+            <text x={-62} y={53} textAnchor="middle" className="bn-sym-text" fontSize={7.5} fill={k1 ? '#ffffff' : INK}>
+              K1
+            </text>
+            <text x={14} y={53} textAnchor="middle" className="bn-sym-text" fontSize={9} fill={conflict ? cutCol : '#22313b'}>
+              {`STEP:${stepTxt} · C:${el?.cycles ?? 0}`}
+            </text>
+            <text x={0} y={73} textAnchor="middle" className="bn-sym-text" fontSize={8.2} fill="#4a5560">
+              {`a0:${a0 ? 1 : 0} a1:${a1 ? 1 : 0} b0:${b0 ? 1 : 0} b1:${b1 ? 1 : 0}`}
+            </text>
+          </g>
+        );
+      }
 
       if (c.relayMode === 'recip') {
         const ls1Hot = lim && lsAct;

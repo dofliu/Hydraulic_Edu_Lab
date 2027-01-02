@@ -25,19 +25,30 @@ export interface RigState {
   seqOpen?: boolean;
   accOil?: number;
   accBar?: number;
-  /** 電氣油壓狀態（F-01/F-02 電磁閥與極限開關） */
+  /** 電氣油壓狀態（F-01/F-02/F-03 電磁閥與極限開關） */
   electro?: {
     k1: boolean;
     y1: boolean;
     y2?: boolean;
+    y3?: boolean;
+    y4?: boolean;
     lsActive: boolean;
     ls2Active?: boolean;
+    ls3Active?: boolean;
+    ls4Active?: boolean;
     latch: boolean;
     limit: boolean;
     limit2?: boolean;
+    limit3?: boolean;
+    limit4?: boolean;
     lsMm: number;
     ls2Mm?: number;
+    ls3Mm?: number;
+    ls4Mm?: number;
     recip?: boolean;
+    seq2?: boolean;
+    seqStep?: number;
+    signalConflict?: boolean;
     cycles?: number;
   };
   /** 系統壓力、缸兩側壓力（bar） */
@@ -305,7 +316,37 @@ function clampDrill(s: RigState): Iso {
   pack(g, 0.4, 4.8, s);
 
   // 標籤放置（分開座標，無遮擋）
-  if (isReducing) {
+  if (s.electro?.seq2) {
+    const el = s.electro;
+    const a0 = Boolean(el.lsActive);
+    const a1 = Boolean(el.ls2Active);
+    const b0 = Boolean(el.ls3Active);
+    const b1 = Boolean(el.ls4Active);
+    const conflict = Boolean(el.signalConflict);
+    // A 缸極限開關座 (a0, a1)
+    g.box(7.1, 1.15, 0.7, 0.28, 0.26, 0.85, C.dark);
+    g.box(7.06, 1.11, 1.55, 0.36, 0.34, 0.18, a0 ? C.green : C.yellow);
+    if (a0) g.dot(7.24, 1.28, 1.85, 0.18, '#6DF0D8', 0.85);
+    g.box(7.1, 2.25, 0.7, 0.28, 0.26, 0.85, C.dark);
+    g.box(7.06, 2.21, 1.55, 0.36, 0.34, 0.18, a1 ? C.green : C.yellow);
+    if (a1) g.dot(7.24, 2.38, 1.85, 0.18, '#6DF0D8', 0.85);
+    // B 缸極限開關座 (b0, b1)
+    g.box(2.35, 2.15, 0.7, 0.28, 0.26, 0.85, C.dark);
+    g.box(2.31, 2.11, 1.55, 0.36, 0.34, 0.18, b0 ? '#2E6FD9' : el.limit3 ? C.yellow : C.steel);
+    if (b0) g.dot(2.49, 2.28, 1.85, 0.18, '#86B7FF', 0.85);
+    g.box(3.95, 2.15, 0.7, 0.28, 0.26, 0.85, C.dark);
+    g.box(3.91, 2.11, 1.55, 0.36, 0.34, 0.18, conflict ? C.red : b1 ? '#2E6FD9' : el.limit4 ? C.yellow : C.steel);
+    if (b1 || conflict) g.dot(4.09, 2.28, 1.85, 0.18, conflict ? '#FF8066' : '#86B7FF', 0.85);
+
+    const stepTag = conflict
+      ? tr('衝突！Y3+Y4 同時通電')
+      : [tr('待機 (a0·b0)'), tr('A+ 夾緊中'), tr('B+ 加工中'), tr('B− 退刀中'), tr('A− 鬆開中')][el.seqStep ?? 0] ?? tr('待機');
+    const aTag = a1 ? tr('A: {0} mm ({1})', n0(s.mm), 'a1') : a0 ? tr('A: {0} mm ({1})', n0(s.mm), 'a0') : `A: ${n0(s.mm)} mm`;
+    const bTag = b1 ? tr('B: {0} mm ({1})', n0(s.mm2 ?? 0), 'b1') : b0 ? tr('B: {0} mm ({1})', n0(s.mm2 ?? 0), 'b0') : `B: ${n0(s.mm2 ?? 0)} mm`;
+    g.tag(6.3, 2.25 + clampExt, 1.9, 54, -46, aTag, a1 || moving1, a1 ? 'ok' : 'info');
+    g.tag(tx + 0.65, 2.5, 2.1, -54, -50, bTag, b1 || moving2, conflict ? 'warn' : b1 ? 'ok' : 'info');
+    g.tag(1.5, 4.9, 1.65, -28, 42, stepTag, Boolean(el.seqStep || conflict), conflict ? 'warn' : el.seqStep ? 'ok' : 'info');
+  } else if (isReducing) {
     g.tag(
       6.3,
       2.25 + clampExt,

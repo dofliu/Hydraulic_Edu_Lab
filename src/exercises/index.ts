@@ -15,7 +15,7 @@ export const UNITS: { id: UnitId; title: string; text: string }[] = [
 
 /** 之後要做的單元，先列在首頁讓老師與學生知道課程的全貌 */
 export const PLANNED: { title: string; items: string[] }[] = [
-  { title: tr('電氣油壓'), items: [tr('兩支缸的順序動作'), tr('用 PLC 控制油壓')] },
+  { title: tr('電氣油壓'), items: [tr('用 PLC 控制油壓')] },
   { title: tr('故障診斷'), items: [tr('壓力上不去'), tr('缸不動或太慢'), tr('負載下滑'), tr('油溫過高')] },
   { title: tr('綜合案例'), items: [tr('油壓沖床'), tr('堆高機升降'), tr('夾緊與鑽孔'), tr('風力機的油壓變槳與煞車')] },
 ];
@@ -2022,5 +2022,172 @@ const F02: Exercise = {
   ],
 };
 
-export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01, E01, E02, E03, E04, F01, F02];
+const F03: Exercise = {
+  id: 'F-03',
+  unit: 'F',
+  title: tr('兩支缸的順序動作（A+ B+ B− A−）'),
+  brief: tr('四顆極限開關（a0、a1、b0、b1）控制雙缸四步循環，理解並用記憶繼電器消除訊號重疊。'),
+  story: tr(
+    '自動化夾緊與加工站有兩支雙動缸：A 缸（行程 100 mm）負責夾緊工件，B 缸（行程 120 mm）負責沖壓／進給，標準循環為「A+ → B+ → B− → A−」。兩支缸都採用 4/2 雙電磁定位閥，並在前後端各裝極限開關（a0、a1、b0、b1）。如果直接把 a1 接給 Y3、b1 接給 Y4，當 B 缸到達終點 b1 時，A 缸仍伸出壓著 a1，導致 Y3 與 Y4 同時通電造成「訊號重疊鎖死」！加上記憶繼電器 K1 分組（Group 1: A+ B+、Group 2: B− A−），才能安全流暢地完成四步順序循環。'
+  ),
+  goals: [
+    tr('接妥 V1（A 缸）與 V2（B 缸）雙電磁閥共 8 條油管'),
+    tr('先觀察「直連（重疊衝突）」模式下，a1 與 b1 同時導通造成 Y3+Y4 鎖死'),
+    tr('接通 b1（112 mm）、b0（8 mm）極限開關與 K1 記憶繼電器（消重疊）'),
+    tr('輕按 PB1，完整自動執行 A+ → B+ → B− → A− 並安全停回原點'),
+  ],
+  notes: [
+    tr('訊號重疊（Signal Overlap）：在 A+ B+ B− A− 循環裡，B+ 結束時（觸發 b1），A 缸還停在伸出位置（壓住 a1）。若直連，a1→Y3 與 b1→Y4 同時激磁，雙電磁閥受對抗磁力卡住不換向，B 缸撞底並頂在 60 bar 溢流閥白白發熱（0.39 kW）。'),
+    tr('串級分組／記憶繼電器 K1：把循環拆成兩組——Group 1（K1=0）負責 A+、B+；一旦觸發 b1，K1 激磁自保持切入 Group 2（K1=1），立刻切斷 Group 1 的 a1 供電再執行 B−、A−，徹底消除訊號衝突。'),
+    tr('四顆極限開關分工：a0·b0 確認雙缸都在原點才允許啟動 A+；a1 觸發 B+；b1 切換 K1 並觸發 B−；b0 觸發 A−；回到 a0 時解除 K1 並將循環次數加一。'),
+    tr('手算驗算：兩缸缸徑 32 mm／桿徑 20 mm、泵 4 L/min、摩擦阻力 600 N。伸出約 83 mm/s（壓力約 8.0 bar＋壓降），A+ 走 100 mm 約 1.2 秒、B+ 走 120 mm 約 1.5 秒；縮回約 136 mm/s，B− 約 0.9 秒、A− 約 0.8 秒，完整一趟約 4.4 秒。'),
+  ],
+  size: [1240, 660],
+  comps: [
+    PU(590, 560),
+    { ...RV(165, 490, 60), label: 'left' },
+    { ...G1(165, 355), label: 'above' },
+    TK(165, 580),
+    DSOL(455, 365, 'double', { id: 'V1', name: tr('V1 (A 缸)'), label: 'left' }),
+    DSOL(735, 365, 'double', { id: 'V2', name: tr('V2 (B 缸)'), label: 'right' }),
+    cyl(445, 200, { id: 'CA', name: tr('A 缸（夾緊）'), bore: 32, rod: 20, stroke: 100, label: 'above' }),
+    cyl(790, 200, { id: 'CB', name: tr('B 缸（加工）'), bore: 32, rod: 20, stroke: 120, label: 'above' }),
+    LS(355, 100, 8, 1, { id: 'LS1', name: tr('a0 (A原點)') }),
+    LS(525, 100, 92, 1, { id: 'LS2', name: tr('a1 (A伸出)') }),
+    LS(705, 100, 8, 0, { id: 'LS3', name: tr('b0 (B原點)') }),
+    LS(875, 100, 112, 0, { id: 'LS4', name: tr('b1 (B伸出)') }),
+    RELAY(1105, 415, 0, { id: 'MEM', name: tr('記憶繼電器與步進圖'), relayMode: 'seq2' }),
+  ],
+  fixed: [...SUPPLY_T],
+  loads: {
+    CA: { force: 0, friction: 600 },
+    CB: { force: 0, friction: 600 },
+  },
+  rig: { kind: 'clampDrill', cyl: 'CA', cyl2: 'CB', variant: 'electro' },
+  levers: {},
+  knobs: ['MEM', 'LS4', 'LS3'],
+  steps: () => [
+    {
+      name: tr('啟動泵，確認未按 PB1 時 A/B 雙缸停在原點'),
+      act: { pump: true, pb1: false, pb2: false },
+      run: 0.6,
+      expect: (m) => [
+        need(!m.fault, tr('系統無超壓'), tr('系統超壓跳脫：檢查溢流閥與油管')),
+        need(
+          m.cyl('CA').to < 2,
+          tr('A 缸穩定停在原點（a0）'),
+          tr('還沒按 PB1，A 缸就自己伸出了：V1 的 A、B 兩條油管接反了。Y2 位置 P 通 B，B 要接有桿側')
+        ),
+        need(
+          m.cyl('CB').to < 2,
+          tr('B 缸穩定停在原點（b0）'),
+          tr('還沒按 PB1，B 缸就自己伸出了：V2 的 A、B 兩條油管接反了。Y4 位置 P 通 B，B 要接有桿側')
+        ),
+      ],
+    },
+    {
+      name: tr('步驟 1：按 PB1（0.35 秒）執行 A+ 夾緊'),
+      act: { pb1: true },
+      run: 0.35,
+      expect: (m) => [
+        need(
+          m.cyl('CA').to > 10 && m.cyl('CB').to < 2,
+          tr('a0·b0 就緒後 Y1 激磁，A 缸優先伸出（目前 {0} mm），B 缸等待於原點', f0(m.cyl('CA').to)),
+          m.cyl('CA').to <= 10
+            ? tr('按 PB1 後 A 缸沒有伸出：檢查 PU.P → V1.P、V1.T → PU.T、V1.A → CA.A、V1.B → CA.B')
+            : tr('B 缸提早動作：檢查兩缸油管是否交叉接錯')
+        ),
+      ],
+    },
+    {
+      name: tr('步驟 2：放開 PB1，等待 A+ 到位觸發 B+'),
+      act: { pb1: false },
+      run: 2.8,
+      expect: (m) => {
+        const ca = m.cyl('CA');
+        const cb = m.cyl('CB');
+        const el = m.sim.electro();
+        return [
+          need(
+            ca.max >= 92 && cb.max >= 112,
+            tr('A 缸先夾緊至 a1（{0} mm），再觸發 Y3 使 B 缸伸出至 b1（{1} mm）', f0(ca.max), f0(cb.max)),
+            cb.max < 30
+              ? tr('A 缸到位後 B 缸沒有伸出：檢查 V2 的 P、T、A、B 油管（特別是 V2.T 回油管是否接回油箱）')
+              : tr('B 缸未能伸出至 b1（112 mm，目前峰值 {0} mm）', f0(cb.max))
+          ),
+          need(
+            !el.signalConflict,
+            tr('未發生 a1 / b1 訊號重疊衝突'),
+            tr('發生訊號重疊衝突！a1（A 伸出）與 b1（B 伸出）同時導通，Y3 與 Y4 對抗導致 B 缸卡死在終點：請將「K1 記憶繼電器」切為「分組（消重疊）」')
+          ),
+        ];
+      },
+    },
+    {
+      name: tr('步驟 3 & 4：執行 B− 退刀與 A− 鬆開回原點'),
+      run: 3.0,
+      expect: (m) => {
+        const ca = m.cyl('CA');
+        const cb = m.cyl('CB');
+        const el = m.sim.electro();
+        return [
+          need(
+            el.limit4 && cb.to < 2,
+            tr('b1 觸發 K1 換組執行 B−，B 缸已退回原點（{0} mm）', f0(cb.to)),
+            !el.limit4
+              ? tr('b1 極限開關未接通！B 缸撞底停在 {0} mm 並頂在溢流閥發熱（{1} kW）：請接通「b1 極限開關」', f0(cb.to), m.heat.toFixed(2))
+              : el.signalConflict
+                ? tr('因訊號重疊衝突，B 缸卡死在 {0} mm 無法執行 B−：請啟用「K1 記憶繼電器」', f0(cb.to))
+                : tr('B 缸未能縮回原點（目前 {0} mm）', f0(cb.to))
+          ),
+          need(
+            el.limit3 && ca.to < 2 && el.cycles >= 1,
+            tr('b0 觸發 A−，A 缸鬆開回原點（{0} mm），完整完成 A+ B+ B− A− 循環（共 {1} 次）', f0(ca.to), el.cycles),
+            !el.limit3
+              ? tr('b0 極限開關未接通！B 缸已縮回原點，但 A 缸卡在 {0} mm 無法執行 A−：請接通「b0 極限開關」', f0(ca.to))
+              : tr('A 缸未能順利完成 A− 回到原點（目前 {0} mm）', f0(ca.to))
+          ),
+        ];
+      },
+    },
+  ],
+  solution: {
+    hoses: [
+      h('PU.P', 'V1.P'),
+      h('V1.T', 'PU.T'),
+      h('V1.A', 'CA.A'),
+      h('V1.B', 'CA.B'),
+      h('PU.P', 'V2.P'),
+      h('V2.T', 'PU.T'),
+      h('V2.A', 'CB.A'),
+      h('V2.B', 'CB.B'),
+    ],
+    settings: { MEM: 1, LS3: 1, LS4: 1 },
+  },
+  guide: [
+    { text: tr('泵出口 P 接到 V1.P，並把 V1.T 接回油箱（PU.T）'), focus: ['PU.P', 'V1.P', 'V1.T', 'PU.T'], done: (c) => c.joined('PU.P', 'V1.P') && (c.joined('V1.T', 'PU.T') || c.joined('V1.T', 'TK.T')) },
+    { text: tr('V1 的 A 口接 A 缸無桿側 CA.A，B 口接有桿側 CA.B'), focus: ['V1.A', 'CA.A', 'V1.B', 'CA.B'], done: (c) => c.joined('V1.A', 'CA.A') && c.joined('V1.B', 'CA.B') },
+    { text: tr('泵出口 P 也接到 V2.P，並把 V2.T 接回油箱（PU.T）'), focus: ['PU.P', 'V2.P', 'V2.T', 'PU.T'], done: (c) => c.joined('PU.P', 'V2.P') && (c.joined('V2.T', 'PU.T') || c.joined('V2.T', 'TK.T')) },
+    { text: tr('V2 的 A 口接 B 缸無桿側 CB.A，B 口接有桿側 CB.B'), focus: ['V2.A', 'CB.A', 'V2.B', 'CB.B'], done: (c) => c.joined('V2.A', 'CB.A') && c.joined('V2.B', 'CB.B') },
+    {
+      text: tr('接通「b1 極限開關（112 mm）」'),
+      why: tr('B 缸伸出到底碰觸 b1，用來發出 B− 退刀訊號並切換記憶繼電器 K1。'),
+      done: (c) => c.setting('LS4') >= 0.5,
+    },
+    {
+      text: tr('接通「b0 極限開關（8 mm）」'),
+      why: tr('確認 B 缸完全退回原點後，才允許 A 缸執行最後一步 A− 鬆開工件。'),
+      done: (c) => c.setting('LS3') >= 0.5,
+    },
+    {
+      text: tr('把「K1 記憶繼電器（消重疊）」切到「分組（消重疊）」'),
+      why: tr('直連時 a1 與 b1 同時導通會鎖死 V2 閥；啟用 K1 記憶繼電器可切斷 Group 1 訊號再啟動 Group 2。'),
+      done: (c) => c.setting('MEM') >= 0.5,
+    },
+    { text: tr('啟動泵，點按 PB1 觀察完整 A+ → B+ → B− → A− 四步動作'), done: (c) => c.pumpOn || c.passed },
+    checkStep,
+  ],
+};
+
+export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01, E01, E02, E03, E04, F01, F02, F03];
 export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id);

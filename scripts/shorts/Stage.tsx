@@ -361,6 +361,50 @@ const Stage: React.FC = () => {
                   (() => {
                     const el = sim.electro();
                     const posMm = cy ? sim.mm(cy) : 0;
+                    if (el.seq2) {
+                      const posBMm = cy2 ? sim.mm(cy2) : 0;
+                      const stepLbl = el.signalConflict
+                        ? 'LOCK!'
+                        : ['IDLE', 'A+', 'B+', 'B-', 'A-'][el.seqStep ?? 0] ?? 'IDLE';
+                      const coilSub = el.signalConflict
+                        ? 'Y3+Y4'
+                        : el.y1
+                          ? 'Y1 ON'
+                          : el.y3
+                            ? 'Y3 ON'
+                            : el.y4
+                              ? 'Y4 ON'
+                              : el.y2
+                                ? 'Y2 ON'
+                                : `CYC ${el.cycles}`;
+                      return (
+                        <>
+                          <div className={`sh-kpi ${el.signalConflict ? 'hot' : el.seqStep ? 'good' : 'amber'}`}>
+                            <span className="sh-kpi-label">{el.k1 ? 'Group 2 (K1 ON)' : 'Group 1 (K1 OFF)'}</span>
+                            <span className="sh-kpi-val">
+                              {stepLbl}
+                              <small>{coilSub}</small>
+                            </span>
+                          </div>
+                          <div className={`sh-kpi ${el.lsActive || el.ls2Active || el.ls3Active || el.ls4Active ? 'good' : 'amber'}`}>
+                            <span className="sh-kpi-label">
+                              {`a0:${el.lsActive ? 1 : 0} a1:${el.ls2Active ? 1 : 0} b0:${el.ls3Active ? 1 : 0} b1:${el.ls4Active ? 1 : 0}`}
+                            </span>
+                            <span className="sh-kpi-val">
+                              {`${posMm.toFixed(0)}/${posBMm.toFixed(0)}`}
+                              <small>mm</small>
+                            </span>
+                          </div>
+                          <div className={`sh-kpi ${pBar < 38 ? 'good' : 'hot'}`}>
+                            <span className="sh-kpi-label">System Pressure</span>
+                            <span className="sh-kpi-val">
+                              {pBar.toFixed(1)}
+                              <small>bar</small>
+                            </span>
+                          </div>
+                        </>
+                      );
+                    }
                     if (el.recip) {
                       return (
                         <>

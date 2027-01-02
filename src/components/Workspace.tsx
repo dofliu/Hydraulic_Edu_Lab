@@ -421,36 +421,60 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
           if (c.kind === 'relay' || c.kind === 'limit') {
             const on = v >= 0.5;
             const inRecip = ex.comps.some((k) => k.kind === 'relay' && k.relayMode === 'recip');
+            const inSeq2 = ex.comps.some((k) => k.kind === 'relay' && k.relayMode === 'seq2');
             const isRecipRelay = c.kind === 'relay' && c.relayMode === 'recip';
+            const isSeq2Relay = c.kind === 'relay' && c.relayMode === 'seq2';
             const isLs2 = c.kind === 'limit' && c.id === 'LS2';
+            const isLs3 = c.kind === 'limit' && c.id === 'LS3';
+            const isLs4 = c.kind === 'limit' && c.id === 'LS4';
             const isRecipLs1 = inRecip && c.kind === 'limit' && c.id === 'LS1';
             return (
               <div className="ctl-group" key={id} role="group" aria-label={c.name}>
                 <span className="ctl-name">
-                  {isRecipRelay
-                    ? tr('循環模式（AUTO）')
-                    : c.kind === 'relay'
-                      ? tr('K1 自保持接點')
-                      : isLs2
-                        ? tr('LS2 終點極限（{0} mm）', c.stroke ?? 180)
-                        : isRecipLs1
-                          ? tr('LS1 原點極限（{0} mm）', c.stroke ?? 10)
-                          : tr('LS1 極限開關（{0} mm）', c.stroke ?? 180)}
+                  {isSeq2Relay
+                    ? tr('K1 記憶繼電器（消重疊）')
+                    : isRecipRelay
+                      ? tr('循環模式（AUTO）')
+                      : c.kind === 'relay'
+                        ? tr('K1 自保持接點')
+                        : isLs4
+                          ? tr('b1 極限開關（{0} mm）', c.stroke ?? 112)
+                          : isLs3
+                            ? tr('b0 極限開關（{0} mm）', c.stroke ?? 8)
+                            : isLs2
+                              ? tr('LS2 終點極限（{0} mm）', c.stroke ?? 180)
+                              : isRecipLs1
+                                ? tr('LS1 原點極限（{0} mm）', c.stroke ?? 10)
+                                : tr('LS1 極限開關（{0} mm）', c.stroke ?? 180)}
                 </span>
                 <div className="ctl-toggle">
                   <button type="button" className="warn" aria-pressed={!on} onClick={() => setKnob(id, 0)}>
-                    {isRecipRelay ? tr('單次循環') : c.kind === 'relay' ? tr('關閉（寸動）') : inRecip ? tr('斷開（停用）') : tr('旁路（不切斷）')}
+                    {isSeq2Relay
+                      ? tr('直連（重疊衝突）')
+                      : isRecipRelay
+                        ? tr('單次循環')
+                        : c.kind === 'relay'
+                          ? tr('關閉（寸動）')
+                          : inRecip || inSeq2
+                            ? tr('斷開（停用）')
+                            : tr('旁路（不切斷）')}
                   </button>
                   <button type="button" aria-pressed={on} onClick={() => setKnob(id, 1)}>
-                    {isRecipRelay
-                      ? tr('連續往復')
-                      : c.kind === 'relay'
-                        ? tr('接通（自保持）')
-                        : isLs2
-                          ? tr('常開觸發縮回')
-                          : isRecipLs1
-                            ? tr('常開確認原點')
-                            : tr('常閉自動退回')}
+                    {isSeq2Relay
+                      ? tr('分組（消重疊）')
+                      : isRecipRelay
+                        ? tr('連續往復')
+                        : c.kind === 'relay'
+                          ? tr('接通（自保持）')
+                          : isLs4
+                            ? tr('接通觸發 B−')
+                            : isLs3
+                              ? tr('接通觸發 A−')
+                              : isLs2
+                                ? tr('常開觸發縮回')
+                                : isRecipLs1
+                                  ? tr('常開確認原點')
+                                  : tr('常閉自動退回')}
                   </button>
                 </div>
               </div>
@@ -561,6 +585,67 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
           )}
           {sim.hasElectro() && (() => {
             const el = sim.electro();
+            if (el.seq2) {
+              const stepNames = [tr('待機'), 'A+', 'B+', 'B−', 'A−'];
+              return (
+                <>
+                  <div className={el.signalConflict ? 'meter-warn' : undefined}>
+                    <dt>{tr('四步順序狀態')}</dt>
+                    <dd>{el.signalConflict ? tr('訊號重疊！') : stepNames[el.seqStep ?? 0] ?? tr('待機')}</dd>
+                  </div>
+                  <div>
+                    <dt>{tr('Y1–Y4 線圈')}</dt>
+                    <dd>
+                      {el.signalConflict
+                        ? 'Y3+Y4!'
+                        : el.y1
+                          ? 'Y1 (A+)'
+                          : el.y3
+                            ? 'Y3 (B+)'
+                            : el.y4
+                              ? 'Y4 (B−)'
+                              : el.y2
+                                ? 'Y2 (A−)'
+                                : tr('待機')}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{tr('A/B 缸位置')}</dt>
+                    <dd>
+                      {`${n0(sim.mm('CA'))}/${n0(sim.mm('CB'))}`} <small>mm</small>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{tr('a0 a1 b0 b1')}</dt>
+                    <dd>
+                      {`${el.lsActive ? '●' : '○'}${el.ls2Active ? '●' : '○'} ${el.ls3Active ? '●' : '○'}${el.ls4Active ? '●' : '○'}`}
+                    </dd>
+                  </div>
+                  <div className="meter-span">
+                    <dt>{tr('步驟追蹤器（A+ B+ B− A−）')}</dt>
+                    <dd className="seq-track">
+                      {(['A+', 'B+', 'B−', 'A−'] as const).map((lbl, idx) => (
+                        <span
+                          key={lbl}
+                          className={
+                            el.signalConflict && idx === 1
+                              ? 'bad'
+                              : el.seqStep === idx + 1
+                                ? 'on'
+                                : el.seqStep > idx + 1
+                                  ? 'done'
+                                  : ''
+                          }
+                        >
+                          {lbl}
+                        </span>
+                      ))}
+                      <small>{tr('循環 {0}', el.cycles)}</small>
+                    </dd>
+                  </div>
+                </>
+              );
+            }
             if (el.recip) {
               return (
                 <>
