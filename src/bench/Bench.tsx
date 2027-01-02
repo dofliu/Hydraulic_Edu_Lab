@@ -98,6 +98,7 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
     bar: Object.fromEntries(PORTS[c.kind].map((port) => [port, sim.bar(`${c.id}.${port}`)])),
     flow: sim.lpm(c.id),
     load: loads[c.id]?.force ?? 0,
+    electro: sim.hasElectro() ? sim.electro() : undefined,
   });
 
   const value = (c: Comp): string => {
@@ -118,6 +119,12 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
       case 'cyl':
       case 'cyl1':
         return `${sim.mm(c.id).toFixed(0)} / ${sim.strokeMm(c.id).toFixed(0)} mm`;
+      case 'dcv42sol':
+        return sim.spool(c.id) > 0.25 ? tr('Y1 通電') : tr('彈簧復歸');
+      case 'limit':
+        return `${c.stroke ?? 180} mm`;
+      case 'relay':
+        return sim.electro().k1 ? tr('K1 激磁') : tr('K1 斷電');
       default:
         return '';
     }
@@ -255,8 +262,8 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
         const b = bounds(c);
         const text = value(c);
         // 名稱放在不會被油管蓋住的那一側
-        const valve = c.kind === 'dcv43' || c.kind === 'dcv42' || c.kind === 'dcv32';
-        const where = c.label ?? (c.kind === 'gauge' || c.kind === 'pocheck' ? 'above' : c.kind === 'relief' || c.kind === 'counterbalance' || c.kind === 'sequence' || valve ? 'right' : 'below');
+        const valve = c.kind === 'dcv43' || c.kind === 'dcv42' || c.kind === 'dcv32' || c.kind === 'dcv42sol';
+        const where = c.label ?? (c.kind === 'gauge' || c.kind === 'pocheck' || c.kind === 'limit' ? 'above' : c.kind === 'relief' || c.kind === 'counterbalance' || c.kind === 'sequence' || valve ? 'right' : 'below');
         const side = where === 'left' || where === 'right';
         const x = where === 'left' ? b.x0 - 9 : where === 'right' ? b.x1 + 9 : (b.x0 + b.x1) / 2;
         const y = side ? (b.y0 + b.y1) / 2 - (text ? 3 : -5) : where === 'above' ? b.y0 - (text ? 25 : 9) : b.y1 + 17;

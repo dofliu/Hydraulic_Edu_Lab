@@ -103,6 +103,19 @@ export class Sim {
   private readonly hoses: Hose[];
   /** 每條油管的流量怎麼由油口流量加總而來 */
   private hosePlan: { sign: number; ports: PortRef[] }[] = [];
+  /** 電氣油壓控制狀態（PB1/PB2 按鈕、K1 繼電器、Y1 線圈、LS1 極限開關） */
+  pb1 = false;
+  pb2 = false;
+  k1 = false;
+  y1 = false;
+  lsActive = false;
+  lsTripped = false;
+  private pb1PulseUntil = -1;
+  private readonly hasRelay: boolean;
+  private readonly hasLimit: boolean;
+  private readonly limitPos: number;
+  private readonly solValveId: string | null;
+  private readonly electroCylId: string | null;
 
   constructor(circuit: Circuit, carry?: Sim) {
     this.hoses = circuit.hoses;
@@ -139,6 +152,16 @@ export class Sim {
     this.cavAt = new Float64Array(n).fill(-1);
     for (const r of this.portList) this.C[this.node.get(r)!] += C_PORT;
 
+    const relayComp = circuit.comps.find((c) => c.kind === 'relay');
+    const limitComp = circuit.comps.find((c) => c.kind === 'limit');
+    const solComp = circuit.comps.find((c) => c.kind === 'dcv42sol');
+    const cylComp = circuit.comps.find((c) => c.kind === 'cyl' || c.kind === 'cyl1');
+    this.hasRelay = Boolean(relayComp);
+    this.hasLimit = Boolean(limitComp);
+    this.limitPos = (limitComp?.stroke ?? 180) / 1000;
+    this.solValveId = solComp?.id ?? null;
+    this.electroCylId = cylComp?.id ?? null;
+
     for (const c of circuit.comps) {
       const bore = (c.bore ?? DEFAULTS.bore) / 1000;
       const rod = (c.rod ?? DEFAULTS.rod) / 1000;
@@ -171,6 +194,12 @@ export class Sim {
       this.els.push(el);
       this.byId.set(c.id, el);
     }
+    if (carry && carry.hasRelay && this.hasRelay) {
+      this.k1 = carry.k1;
+      this.y1 = carry.y1;
+      this.lsActive = carry.lsActive;
+      this.lsTripped = carry.lsTripped;
+    }
     this.planHoses();
     this.settle();
     if (carry) this.t = carry.t;
@@ -187,6 +216,8 @@ export class Sim {
     this.hollow.fill(0);
     this.cavAt.fill(-1);
     this.fault = null;
+    this.pb1PulseUntil = -1;
+    this.lsTripped = false;
     this.t = 0;
   }
 
@@ -233,7 +264,82 @@ export class Sim {
     this.settings[id] = value;
   }
   private setting(c: Comp): number {
-    return this.settings[c.id] ?? c.set ?? (c.kind === 'accumulator' ? 0 : c.kind === 'relief' || c.kind === 'counterbalance' ? 50 : 100);
+    return this.settings[c.id] ?? c.set ?? (c.kind === 'accumulator' || c.kind === 'relay' || c.kind === 'limit' ? 0 : c.kind === 'relief' || c.kind === 'counterbalance' ? 50 : 100);
+  }
+  /** 是否有電氣繼電器控制迴路 */
+  hasElectro(): boolean {
+    return this.hasRelay;
+  }
+  latchEnabled(): boolean {
+    const el = this.byId.get('K1');
+    return (this.settings['K1'] ?? el?.c.set ?? 0) >= 0.5;
+  }
+  limitEnabled(): boolean {
+    const el = this.byId.get('LS1');
+    return (this.settings['LS1'] ?? el?.c.set ?? 0) >= 0.5;
+  }
+  /** 按下或放開 PB1（常開啟動按鈕） */
+  setPB1(down: boolean) {
+    this.pb1 = down;
+    if (down) {
+      this.pb1PulseUntil = -1;
+      if (!this.lsActive) this.lsTripped = false;
+    }
+    if (this.hasRelay) this.updateElectro();
+  }
+  /** 點擊 PB1 啟動按鈕：維持一段短脈衝（模擬手指輕按後放開） */
+  pulsePB1(dur = 0.35) {
+    this.pb1 = true;
+    this.pb1PulseUntil = this.t + dur;
+    if (!this.lsActive) this.lsTripped = false;
+    if (this.hasRelay) this.updateElectro();
+  }
+  /** 按下或放開 PB2（常閉停止按鈕） */
+  setPB2(down: boolean) {
+    this.pb2 = down;
+    if (down) {
+      this.pb1 = false;
+      this.pb1PulseUntil = -1;
+      this.k1 = false;
+      this.y1 = false;
+    }
+    if (this.hasRelay) this.updateElectro();
+  }
+  electro() {
+    return {
+      pb1: this.pb1,
+      pb2: this.pb2,
+      k1: this.k1,
+      y1: this.y1,
+      lsActive: this.lsActive,
+      lsTripped: this.lsTripped,
+      latch: this.latchEnabled(),
+      limit: this.limitEnabled(),
+      lsMm: this.limitPos * 1000,
+    };
+  }
+  private updateElectro() {
+    if (this.pb1PulseUntil >= 0 && this.t >= this.pb1PulseUntil) {
+      this.pb1 = false;
+      this.pb1PulseUntil = -1;
+    }
+    const cylEl = this.electroCylId ? this.byId.get(this.electroCylId) : undefined;
+    if (this.hasLimit && cylEl) {
+      const hyst = 0.004; // 4 mm 機械滾輪遲滯
+      const hit = this.lsActive ? cylEl.x >= this.limitPos - hyst : cylEl.x >= this.limitPos;
+      this.lsActive = hit;
+      if (hit && (this.k1 || this.pb1)) this.lsTripped = true;
+    } else {
+      this.lsActive = false;
+    }
+    const lsOpen = this.hasLimit && this.limitEnabled() && this.lsActive;
+    const held = this.k1 && this.latchEnabled();
+    this.k1 = !this.pb2 && !lsOpen && (this.pb1 || held);
+    this.y1 = this.k1;
+    if (this.solValveId) {
+      const vEl = this.byId.get(this.solValveId);
+      if (vEl && vEl.c.kind === 'dcv42sol') vEl.cmd = this.y1 ? 1 : 0;
+    }
   }
 
   /* ---------- 計算 ---------- */
@@ -274,6 +380,7 @@ export class Sim {
 
   private sub(h: number) {
     const { p, Q, G } = this;
+    if (this.hasRelay) this.updateElectro();
     Q.fill(0);
     G.fill(0);
     for (const el of this.els) this.eval(el, h);
@@ -439,6 +546,7 @@ export class Sim {
       case 'dcv32':
       case 'dcv42':
       case 'dcv43':
+      case 'dcv42sol':
         this.valve(el, h);
         break;
       case 'cyl':
@@ -470,7 +578,8 @@ export class Sim {
   private valve(el: El, h: number) {
     const n = el.n;
     const three = el.c.kind === 'dcv43';
-    const target = three ? clamp(el.cmd, -1, 1) : el.cmd > 0 ? 1 : -1;
+    const dblSol = el.c.kind === 'dcv42sol' && el.c.coil === 'double';
+    const target = three ? clamp(el.cmd, -1, 1) : dblSol ? (el.cmd > 0 ? 1 : el.cmd < 0 ? -1 : el.s >= 0 ? 1 : -1) : el.cmd > 0 ? 1 : -1;
     const ds = h / T_SPOOL;
     el.s = el.s < target ? Math.min(target, el.s + ds) : Math.max(target, el.s - ds);
     const size = K_DCV * (el.c.size ?? 1);
@@ -657,7 +766,8 @@ export class Sim {
           break;
         }
         case 'dcv42':
-        case 'dcv43': {
+        case 'dcv43':
+        case 'dcv42sol': {
           const size = K_DCV * (c.size ?? 1);
           const pos = size * clamp((el.s - 0.25) / 0.6, 0, 1);
           const neg = size * clamp((-el.s - 0.25) / 0.6, 0, 1);

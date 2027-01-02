@@ -571,6 +571,86 @@ describe('蓄壓器：充油保壓、緊急動力與手動洩壓', () => {
   });
 });
 
+describe('電氣油壓：電磁閥、繼電器自保持與極限開關', () => {
+  const V_SOL: Comp = { ...at, id: 'V1', kind: 'dcv42sol', coil: 'single' };
+  const K1: Comp = { ...at, id: 'K1', kind: 'relay', set: 1 };
+  const LS1: Comp = { ...at, id: 'LS1', kind: 'limit', stroke: 180, set: 1 };
+  const solHoses = [...base, ...hose('PU.P-V1.P', 'V1.T-PU.T', 'V1.A-CY.A', 'V1.B-CY.B')];
+
+  it('K1 自保持 + LS1 常閉接點：點按 PB1 放開後自動伸到 180 mm 再彈簧復歸', () => {
+    const sim = build([PU, RV, G1, V_SOL, K1, LS1, CY], solHoses, { CY: { force: 1200, friction: 100 } }, { RV: 60, K1: 1, LS1: 1 });
+    sim.setPump(true);
+    sim.setPB1(true);
+    measure(sim, 0.35);
+    sim.setPB1(false);
+    const mid = measure(sim, 1.0);
+    expect(sim.k1).toBe(true);
+    expect(sim.y1).toBe(true);
+    expect(mid.cyl('CY').to).toBeGreaterThan(60);
+
+    const cycle = measure(sim, 3.5);
+    expect(cycle.cyl('CY').max).toBeGreaterThanOrEqual(178);
+    expect(sim.lsTripped).toBe(true);
+    expect(cycle.cyl('CY').to).toBeLessThan(2);
+    expect(sim.k1).toBe(false);
+    expect(sim.y1).toBe(false);
+  });
+
+  it('未接 K1 自保持（寸動模式）：放開 PB1 後立刻斷電退回', () => {
+    const sim = build([PU, RV, G1, V_SOL, K1, LS1, CY], solHoses, { CY: { force: 1200, friction: 100 } }, { RV: 60, K1: 0, LS1: 1 });
+    sim.setPump(true);
+    sim.setPB1(true);
+    measure(sim, 0.35);
+    sim.setPB1(false);
+    const ret = measure(sim, 1.0);
+    expect(sim.k1).toBe(false);
+    expect(sim.y1).toBe(false);
+    expect(ret.cyl('CY').to).toBeLessThan(2);
+  });
+
+  it('LS1 極限開關旁路：撞到 200 mm 行程終點並頂在 60 bar 溢流閥發熱', () => {
+    const sim = build([PU, RV, G1, V_SOL, K1, LS1, CY], solHoses, { CY: { force: 1200, friction: 100 } }, { RV: 60, K1: 1, LS1: 0 });
+    sim.setPump(true);
+    sim.setPB1(true);
+    measure(sim, 0.35);
+    sim.setPB1(false);
+    const stall = measure(sim, 4.0);
+    expect(stall.cyl('CY').to).toBeGreaterThan(198);
+    expect(stall.p('PU.P').end).toBeGreaterThan(59);
+    expect(sim.heatKw()).toBeGreaterThan(0.35);
+  });
+
+  it('PB2 常閉停止按鈕可於行程中立刻解除自保持並復歸', () => {
+    const sim = build([PU, RV, G1, V_SOL, K1, LS1, CY], solHoses, { CY: { force: 1200, friction: 100 } }, { RV: 60, K1: 1, LS1: 1 });
+    sim.setPump(true);
+    sim.pulsePB1(0.35);
+    measure(sim, 1.2);
+    expect(sim.mm('CY')).toBeGreaterThan(60);
+    sim.setPB2(true);
+    measure(sim, 0.1);
+    sim.setPB2(false);
+    expect(sim.k1).toBe(false);
+    const ret = measure(sim, 1.5);
+    expect(ret.cyl('CY').to).toBeLessThan(2);
+  });
+
+  it('雙電磁 4/2 閥具記憶保持特性：斷電後維持原閥位直到反向線圈激磁', () => {
+    const dbl: Comp = { ...at, id: 'V1', kind: 'dcv42sol', coil: 'double' };
+    const sim = build([PU, RV, G1, dbl, CY], solHoses, {}, { RV: 60 });
+    sim.setPump(true);
+    sim.setCmd('V1', 1);
+    measure(sim, 0.3);
+    sim.setCmd('V1', 0); // 線圈斷電後仍維持伸出閥位
+    const ext = measure(sim, 2.5);
+    expect(ext.cyl('CY').to).toBeGreaterThan(195);
+    sim.setCmd('V1', -1);
+    measure(sim, 0.3);
+    sim.setCmd('V1', 0); // 斷電後仍維持縮回閥位
+    const ret = measure(sim, 2.0);
+    expect(ret.cyl('CY').to).toBeLessThan(2);
+  });
+});
+
 describe('油管流量', () => {
   it('兩端各只有一條管時，管裡的流量就是泵送出的流量', () => {
     const sim = build([PU, RV, G1], base);

@@ -3,7 +3,7 @@ import type { Finding, Step } from '../sim/check';
 import { P_TRIP, type Fault } from '../sim/sim';
 import { BAR, type Comp, type Hose, type Load, type PortRef } from '../sim/types';
 
-export type UnitId = 'A' | 'B' | 'C' | 'D' | 'E';
+export type UnitId = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 export type RigKind = 'unit' | 'lift' | 'slide' | 'ram' | 'clampDrill';
 
 /** 分步引導要看的東西 */
@@ -128,4 +128,34 @@ export const CK = (x: number, y: number, opt?: { rot?: number; flip?: boolean; l
   y,
   name: tr('單向閥'),
   ...opt,
+});
+export const DSOL = (x: number, y: number, coil: 'single' | 'double' = 'single', opt?: { label?: 'left' | 'right' | 'above' | 'below' }): Comp => ({
+  id: 'V1',
+  kind: 'dcv42sol',
+  x,
+  y,
+  coil,
+  name: coil === 'double' ? tr('4/2 雙電磁閥') : tr('4/2 單電磁閥'),
+  ...opt,
+});
+export const RELAY = (x: number, y: number, set = 0): Comp => ({
+  id: 'K1',
+  kind: 'relay',
+  x,
+  y,
+  name: tr('K1 自保持繼電器'),
+  set,
+  range: [0, 1],
+  label: 'below',
+});
+export const LS = (x: number, y: number, stroke = 180, set = 0): Comp => ({
+  id: 'LS1',
+  kind: 'limit',
+  x,
+  y,
+  stroke,
+  name: tr('極限開關 LS1'),
+  set,
+  range: [0, 1],
+  label: 'above',
 });

@@ -8,6 +8,9 @@ export type Kind =
   | 'dcv32' // 3/2 方向閥，彈簧復歸
   | 'dcv42' // 4/2 方向閥，彈簧復歸
   | 'dcv43' // 4/3 方向閥，手把有定位
+  | 'dcv42sol' // 4/2 電磁方向閥（單／雙電磁線圈）
+  | 'relay' // 電氣控制盒：繼電器自保持梯形圖（PB1 / PB2 / K1 / LS1）
+  | 'limit' // 行程極限開關感測器（LS1）
   | 'cyl' // 雙動缸
   | 'cyl1' // 單動缸
   | 'check' // 單向閥
@@ -32,6 +35,8 @@ export interface Comp {
   /** 顯示在符號旁的名稱 */
   name: string;
   centre?: Centre;
+  /** 電磁方向閥線圈型式：單電磁彈簧復歸或雙電磁定位 */
+  coil?: 'single' | 'double';
   /** 缸徑、桿徑、行程、起始位置（mm） */
   bore?: number;
   rod?: number;
@@ -91,6 +96,9 @@ export const PORTS: Record<Kind, readonly string[]> = {
   dcv32: ['P', 'T', 'A'],
   dcv42: ['P', 'T', 'A', 'B'],
   dcv43: ['P', 'T', 'A', 'B'],
+  dcv42sol: ['P', 'T', 'A', 'B'],
+  relay: [],
+  limit: [],
   cyl: ['A', 'B'],
   cyl1: ['A'],
   check: ['A', 'B'],

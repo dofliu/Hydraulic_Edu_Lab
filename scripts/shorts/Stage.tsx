@@ -91,6 +91,8 @@ function createDriver(spec: ShortSpec) {
       if (cue.at <= simT + 1e-6) {
         if (cue.set) for (const [k, v] of Object.entries(cue.set)) sim.set(k, v);
         if (cue.cmd) for (const [k, v] of Object.entries(cue.cmd)) sim.setCmd(k, v);
+        if (cue.pb1 !== undefined) sim.setPB1(cue.pb1);
+        if (cue.pb2 !== undefined) sim.setPB2(cue.pb2);
         if (cue.pump !== undefined) sim.setPump(cue.pump);
         if (cue.badge) badge = cue.badge;
         appliedUpTo = i;
@@ -184,6 +186,7 @@ const Stage: React.FC = () => {
     bar2B: cy2 && sim.has(`${cy2}.B`) ? sim.bar(`${cy2}.B`) : undefined,
     accOil: sim.has('ACC') ? sim.accOil('ACC') : undefined,
     accBar: sim.has('ACC') ? sim.accBar('ACC') : undefined,
+    electro: sim.hasElectro() ? sim.electro() : undefined,
     relief: sim.lpm('RV'),
     load: cy ? Math.abs(ex.loads[cy]?.force ?? 0) : 0,
     fault: Boolean(sim.fault),
@@ -354,6 +357,36 @@ const Stage: React.FC = () => {
                       </span>
                     </div>
                   </>
+                ) : ex.rig.variant === 'electro' && sim.hasElectro() ? (
+                  (() => {
+                    const el = sim.electro();
+                    const posMm = cy ? sim.mm(cy) : 0;
+                    return (
+                      <>
+                        <div className={`sh-kpi ${el.y1 ? 'good' : 'amber'}`}>
+                          <span className="sh-kpi-label">Coil Y1 / Relay K1</span>
+                          <span className="sh-kpi-val">
+                            {el.y1 ? 'ON' : 'OFF'}
+                            <small>{el.y1 ? 'LATCHED' : 'SPRING'}</small>
+                          </span>
+                        </div>
+                        <div className={`sh-kpi ${el.lsActive ? 'good' : 'amber'}`}>
+                          <span className="sh-kpi-label">{el.lsActive ? 'LS1 Tripped!' : 'Cylinder Pos'}</span>
+                          <span className="sh-kpi-val">
+                            {posMm.toFixed(0)}
+                            <small>mm</small>
+                          </span>
+                        </div>
+                        <div className={`sh-kpi ${pBar < 38 ? 'good' : 'hot'}`}>
+                          <span className="sh-kpi-label">System Pressure</span>
+                          <span className="sh-kpi-val">
+                            {pBar.toFixed(1)}
+                            <small>bar</small>
+                          </span>
+                        </div>
+                      </>
+                    );
+                  })()
                 ) : (
                   <>
                     <div className={`sh-kpi ${pBar < 38 ? 'good' : 'amber'}`}>

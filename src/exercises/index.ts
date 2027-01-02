@@ -2,7 +2,7 @@
 import { tr } from '../i18n';
 import type { Step } from '../sim/check';
 import type { Comp } from '../sim/types';
-import { ACC, CB, CK, FEED, G1, PR, PU, RV, SEQ, SUPPLY, SUPPLY_T, TK, f0, f1, h, need, note, type Exercise, type UnitId } from './types';
+import { ACC, CB, CK, DSOL, FEED, G1, LS, PR, PU, RELAY, RV, SEQ, SUPPLY, SUPPLY_T, TK, f0, f1, h, need, note, type Exercise, type UnitId } from './types';
 
 export const UNITS: { id: UnitId; title: string; text: string }[] = [
   { id: 'A', title: tr('動力與壓力'), text: tr('泵只負責送油，壓力是負載頂出來的。先學會用溢流閥把壓力關在安全範圍裡。') },
@@ -10,11 +10,12 @@ export const UNITS: { id: UnitId; title: string; text: string }[] = [
   { id: 'C', title: tr('速度控制'), text: tr('速度由流量決定。節流閥裝在進油還是回油，遇到會自己往下掉的負載差很多。') },
   { id: 'D', title: tr('負載保持'), text: tr('滑軸閥一定會內漏。要讓負載長時間停住不下滑，得靠閥座式的閥。') },
   { id: 'E', title: tr('壓力控制'), text: tr('用壓力閥調配各支路的壓力：配衡防墜、順序動作、減壓夾緊與蓄壓保壓。') },
+  { id: 'F', title: tr('電氣油壓'), text: tr('用按鈕、繼電器與極限開關控制電磁方向閥，讓油壓缸自動完成動作循環。') },
 ];
 
 /** 之後要做的單元，先列在首頁讓老師與學生知道課程的全貌 */
 export const PLANNED: { title: string; items: string[] }[] = [
-  { title: tr('電氣油壓'), items: [tr('電磁閥與極限開關'), tr('單一循環與連續往復'), tr('兩支缸的順序動作'), tr('用 PLC 控制油壓')] },
+  { title: tr('電氣油壓'), items: [tr('單一循環與連續往復'), tr('兩支缸的順序動作'), tr('用 PLC 控制油壓')] },
   { title: tr('故障診斷'), items: [tr('壓力上不去'), tr('缸不動或太慢'), tr('負載下滑'), tr('油溫過高')] },
   { title: tr('綜合案例'), items: [tr('油壓沖床'), tr('堆高機升降'), tr('夾緊與鑽孔'), tr('風力機的油壓變槳與煞車')] },
 ];
@@ -1722,5 +1723,137 @@ const E04: Exercise = {
   ],
 };
 
-export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01, E01, E02, E03, E04];
+const F01: Exercise = {
+  id: 'F-01',
+  unit: 'F',
+  title: tr('電磁閥與極限開關'),
+  brief: tr('用按鈕、繼電器自保持與終點極限開關控制 4/2 單電磁閥，按一下自動伸出到底再復歸。'),
+  story: tr(
+    '自動化送料台不再需要作業員全程拉著手把。換裝「4/2 單電磁彈簧復歸方向閥」後，只要按一下常開啟動按鈕 PB1（24 VDC），控制電路透過繼電器 K1 的常開接點「自保持（Latching）」讓電磁線圈 Y1 持續通電，滑台便自動克服 800 N 導軌摩擦阻力前進。等活塞桿撞到設在 180 mm 的常閉極限開關 LS1，LS1 斷開切斷 K1，電磁閥靠彈簧復歸，滑台便自動縮回原點待機。'
+  ),
+  goals: [
+    tr('接妥 4/2 單電磁閥的 P、T、A、B 四條油管'),
+    tr('接通繼電器 K1 自保持接點：輕按一下 PB1 即可持續伸出'),
+    tr('接通極限開關 LS1 常閉接點：到達 180 mm 自動切斷 K1 並彈簧復歸回原點'),
+    tr('確認停止按鈕 PB2（常閉）可隨時中斷行程'),
+  ],
+  notes: [
+    tr('單電磁閥（Y1 + 彈簧復歸）：線圈通電時 P→A、B→T（伸出）；一旦斷電，彈簧立刻把閥芯推回 P→B、A→T（縮回）。'),
+    tr('繼電器自保持梯形圖：把 K1 常開接點並聯在 PB1 按鈕旁，輕按 PB1 使 K1 激磁後，就算手指放開也能維持迴路導通；若未接自保持，放開按鈕缸就退回（只能寸動）。'),
+    tr('常閉極限開關 LS1：串聯在 K1 線圈迴路中。未到 180 mm 時保持閉合；一碰到滾輪便打開斷電，避免缸撞擊 200 mm 終點並長時間頂著 60 bar 溢流閥發熱（0.39 kW）。'),
+    tr('手算驗算：4 L/min 推 32 mm 缸徑（8.04 cm²）速度約 83 mm/s，走 180 mm 約 2.2 秒；伸出壓約 840 N ÷ 8.04 cm² ≈ 10.4 bar；回程面積 4.90 cm²，速度約 136 mm/s，退回約 1.4 秒（壓力約 17.1 bar）。'),
+  ],
+  size: [940, 630],
+  comps: [
+    PU(395, 520),
+    { ...RV(165, 480, 60), label: 'left' },
+    { ...G1(165, 350), label: 'above' },
+    TK(165, 566),
+    DSOL(395, 345, 'single', { label: 'right' }),
+    cyl(410, 145, { stroke: 200, bore: 32, rod: 20, label: 'above' }),
+    LS(604, 114, 180, 0),
+    RELAY(785, 390, 0),
+  ],
+  fixed: [...SUPPLY_T],
+  loads: { CY: { force: 0, friction: 800 } },
+  rig: { kind: 'slide', cyl: 'CY', variant: 'electro' },
+  levers: {},
+  knobs: ['K1', 'LS1'],
+  steps: () => [
+    {
+      name: tr('啟動泵，按鈕未按時確認滑台停在原點'),
+      act: { pump: true, pb1: false, pb2: false },
+      run: 0.8,
+      expect: (m) => [
+        need(!m.fault, tr('系統無超壓'), tr('系統超壓跳脫：檢查溢流閥與油管')),
+        need(
+          m.cyl('CY').to < 2,
+          tr('線圈未通電時，滑台停在 0 mm 原點待機'),
+          tr('還沒按 PB1 啟動按鈕，滑台就自己伸出了：A、B 兩條油管接反了。彈簧復歸位置 P 通 B，B 要接到有活塞桿那一側')
+        ),
+      ],
+    },
+    {
+      name: tr('輕按啟動按鈕 PB1（0.35 秒）'),
+      act: { pb1: true },
+      run: 0.35,
+      expect: (m) => [
+        need(
+          m.cyl('CY').to > 10,
+          tr('PB1 激磁 K1 與線圈 Y1，滑台開始伸出（目前 {0} mm）', f0(m.cyl('CY').to)),
+          tr('按 PB1 後滑台沒有伸出：檢查 PU.P → V1.P、V1.T → PU.T、V1.A → CY.A、V1.B → CY.B 四條油管')
+        ),
+      ],
+    },
+    {
+      name: tr('放開 PB1，驗證 K1 自保持繼續伸出'),
+      act: { pb1: false },
+      run: 1.0,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        const el = m.sim.electro();
+        return [
+          need(
+            el.k1 && el.y1 && c.to > 60,
+            tr('放開 PB1 後 K1 仍自保持導通，滑台持續伸出至 {0} mm（速度 {1} mm/s）', f0(c.to), f0(c.speed)),
+            !el.latch
+              ? tr('放開 PB1 後線圈 Y1 立刻斷電，滑台退回 {0} mm：請接通「K1 自保持接點」，否則只能按住寸動', f0(c.to))
+              : tr('滑台未能持續伸出（目前 {0} mm）：檢查方向閥油管連接是否正確', f0(c.to))
+          ),
+        ];
+      },
+    },
+    {
+      name: tr('到達 LS1（180 mm）自動切斷並彈簧復歸'),
+      run: 3.5,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        const el = m.sim.electro();
+        return [
+          need(
+            c.max >= 178 && el.lsTripped,
+            tr('滑台伸出觸發極限開關 LS1（峰值 {0} mm）', f0(c.max)),
+            tr('滑台未能觸發 180 mm 極限開關 LS1（峰值 {0} mm）', f0(c.max))
+          ),
+          need(
+            c.to <= 2 && !el.k1 && !el.y1,
+            tr('LS1 切斷 K1/Y1，滑台自動彈簧復歸至原點（{0} mm），無溢流發熱', f0(c.to)),
+            !el.limit
+              ? tr('LS1 極限開關處於旁路狀態！滑台撞到底端 {0} mm 並持續頂在溢流閥發熱（{1} kW）：請改為「常閉自動退回」', f0(c.to), m.heat.toFixed(2))
+              : tr('觸發 LS1 後滑台未順利退回原點（目前 {0} mm）：檢查 V1.T 回油管', f0(c.to))
+          ),
+        ];
+      },
+    },
+  ],
+  solution: {
+    hoses: [...FEED, h('V1.A', 'CY.A'), h('V1.B', 'CY.B')],
+    settings: { K1: 1, LS1: 1 },
+  },
+  guide: [
+    { text: tr('泵的出口 P 接到單電磁閥的 P 口'), focus: ['PU.P', 'V1.P'], done: (c) => c.joined('PU.P', 'V1.P') },
+    { text: tr('單電磁閥的 T 口接回油箱（PU.T）'), focus: ['V1.T', 'PU.T'], done: (c) => c.joined('V1.T', 'PU.T') || c.joined('V1.T', 'TK.T') },
+    { text: tr('單電磁閥的 A 口接到油壓缸 A 口（無桿側）'), focus: ['V1.A', 'CY.A'], done: (c) => c.joined('V1.A', 'CY.A') },
+    {
+      text: tr('單電磁閥的 B 口接到油壓缸 B 口（有桿側）'),
+      why: tr('線圈未通電時，彈簧讓 P 通 B、A 通 T，滑台停在縮回原點。'),
+      focus: ['V1.B', 'CY.B'],
+      done: (c) => c.joined('V1.B', 'CY.B'),
+    },
+    {
+      text: tr('把「K1 自保持接點」切換為「接通（自保持）」'),
+      why: tr('先保持關閉按一下 PB1 試試看（只能寸動）；接通後，並聯在 PB1 旁的 K1 接點會鎖住電流。'),
+      done: (c) => c.setting('K1') >= 0.5,
+    },
+    {
+      text: tr('把「LS1 極限開關」切換為「常閉自動退回」'),
+      why: tr('串聯在線圈前的 LS1 常閉接點會在 180 mm 處打開切斷 K1，避免撞底溢流發熱。'),
+      done: (c) => c.setting('LS1') >= 0.5,
+    },
+    { text: tr('啟動泵，點按 PB1 觀察自動伸出、觸發 LS1 與自動復歸'), done: (c) => c.pumpOn || c.passed },
+    checkStep,
+  ],
+};
+
+export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01, E01, E02, E03, E04, F01];
 export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id);
