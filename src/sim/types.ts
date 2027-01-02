@@ -7,6 +7,7 @@ export type Kind =
   | 'gauge' // 壓力錶
   | 'dcv32' // 3/2 方向閥，彈簧復歸
   | 'dcv42' // 4/2 方向閥，彈簧復歸
+  | 'dcv42sol' // 4/2 單電磁方向閥，彈簧復歸
   | 'dcv43' // 4/3 方向閥，手把有定位
   | 'cyl' // 雙動缸
   | 'cyl1' // 單動缸
@@ -23,6 +24,14 @@ export type Kind =
 /** 4/3 閥的中位：全閉、卸載（P 通 T）、全通、浮動（A、B 通 T） */
 export type Centre = 'closed' | 'tandem' | 'open' | 'float';
 
+/** 裝在缸行程上的極限開關標記 */
+export interface CylLimitMark {
+  id: string;
+  /** 觸發位置（mm） */
+  at: number;
+  dir: 'high' | 'low';
+}
+
 export interface Comp {
   id: string;
   kind: Kind;
@@ -37,6 +46,10 @@ export interface Comp {
   rod?: number;
   stroke?: number;
   start?: number;
+  /** 缸上安裝的極限開關（用於符號繪製） */
+  limits?: CylLimitMark[];
+  /** 電磁線圈名稱（如 'Y1'） */
+  solenoid?: string;
   /** 符號順時針轉幾度（0、90、180、270），以及要不要上下翻面（讓油口換到另一側） */
   rot?: number;
   flip?: boolean;
@@ -70,12 +83,40 @@ export interface Load {
   contactK?: number;
 }
 
+/** 電氣油壓極限開關定義 */
+export interface ElectroLimit {
+  id: string;
+  cyl: string;
+  /** 觸發位置（mm） */
+  at: number;
+  /** high：到達或超過 at-3mm 觸發；low：回到 at+3mm 以內觸發 */
+  dir: 'high' | 'low';
+}
+
+/** 電氣油壓控制迴路設定 */
+export interface ElectroConfig {
+  /** latchReturn：單電磁自保持＋終點極限開關自動復歸 */
+  kind: 'latchReturn';
+  /** 受控的電磁方向閥 id */
+  valve: string;
+  /** 電磁線圈代號 */
+  solenoid: string;
+  /** 極限開關清單 */
+  limits: ElectroLimit[];
+  /** settings 鍵：0 = 未接自保持，1 = K1 NO 自保持並聯 START */
+  latchKey: string;
+  /** settings 鍵：0 = 未接 LS2，1 = NC 常閉串聯斷開（正確），2 = NO 常開（誤接） */
+  limitKey: string;
+}
+
 export interface Circuit {
   comps: Comp[];
   hoses: Hose[];
   /** 學生調過的設定值，以元件 id 為鍵 */
   settings: Record<string, number>;
   loads: Record<string, Load>;
+  /** 選用的 24V DC 電氣控制迴路設定 */
+  electro?: ElectroConfig;
 }
 
 export const BAR = 1e5;
@@ -90,6 +131,7 @@ export const PORTS: Record<Kind, readonly string[]> = {
   gauge: ['P'],
   dcv32: ['P', 'T', 'A'],
   dcv42: ['P', 'T', 'A', 'B'],
+  dcv42sol: ['P', 'T', 'A', 'B'],
   dcv43: ['P', 'T', 'A', 'B'],
   cyl: ['A', 'B'],
   cyl1: ['A'],

@@ -7,7 +7,7 @@
  *
  * 這是教學用的簡化模型：不算油溫、管路慣性與閥的動態細節，數值只用來說明原理。
  */
-import { BAR, LPM, PORTS, ref, type Centre, type Circuit, type Comp, type Hose, type Load, type PortRef } from './types';
+import { BAR, LPM, PORTS, ref, type Centre, type Circuit, type Comp, type ElectroConfig, type Hose, type Load, type PortRef } from './types';
 
 /** 計算的時間間隔（秒） */
 export const H = 1e-4;
@@ -84,6 +84,10 @@ export class Sim {
   pumpOn = false;
   fault: Fault | null = null;
   readonly settings: Record<string, number>;
+  readonly electro?: ElectroConfig;
+  private readonly btns = new Map<string, boolean>();
+  private readonly relays = new Map<string, boolean>();
+  private readonly limitStates = new Map<string, boolean>();
   private readonly els: El[] = [];
   private readonly byId = new Map<string, El>();
   /** 油口 → 節點 */
@@ -107,6 +111,7 @@ export class Sim {
   constructor(circuit: Circuit, carry?: Sim) {
     this.hoses = circuit.hoses;
     this.settings = { ...circuit.settings };
+    this.electro = circuit.electro;
     // 油口編號，再把油管兩端併成同一個節點
     const parent: number[] = [];
     const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
@@ -173,6 +178,7 @@ export class Sim {
     }
     this.planHoses();
     this.settle();
+    if (this.electro) this.evalElectro();
     if (carry) this.t = carry.t;
   }
 
@@ -229,11 +235,52 @@ export class Sim {
   cmd(id: string): number {
     return this.byId.get(id)?.cmd ?? 0;
   }
+  /** 電氣按鈕（例如 START、STOP）按下或放開 */
+  setBtn(id: string, pressed: boolean) {
+    this.btns.set(id, pressed);
+    if (this.electro) this.evalElectro();
+  }
+  btn(id: string): boolean {
+    return Boolean(this.btns.get(id));
+  }
+  /** 繼電器或電磁線圈是否通電（例如 K1、Y1） */
+  relay(id: string): boolean {
+    return Boolean(this.relays.get(id));
+  }
+  /** 極限開關是否已被活塞桿壓觸（例如 LS2） */
+  limitOn(id: string): boolean {
+    return Boolean(this.limitStates.get(id));
+  }
   set(id: string, value: number) {
     this.settings[id] = value;
+    if (this.electro) this.evalElectro();
   }
   private setting(c: Comp): number {
     return this.settings[c.id] ?? c.set ?? (c.kind === 'accumulator' ? 0 : c.kind === 'relief' || c.kind === 'counterbalance' ? 50 : 100);
+  }
+
+  private evalElectro() {
+    const cfg = this.electro;
+    if (!cfg) return;
+    for (const lim of cfg.limits) {
+      const posMm = this.mm(lim.cyl);
+      const on = lim.dir === 'high' ? posMm >= lim.at - 3 : posMm <= lim.at + 3;
+      this.limitStates.set(lim.id, on);
+    }
+    if (cfg.kind === 'latchReturn') {
+      const start = this.btn('START');
+      const stop = this.btn('STOP');
+      const latchOn = (this.settings[cfg.latchKey] ?? 0) === 1;
+      const lsMode = this.settings[cfg.limitKey] ?? 0; // 0: 未接, 1: NC 常閉, 2: NO 常開
+      const lsHit = cfg.limits.length > 0 ? this.limitOn(cfg.limits[0].id) : false;
+      const lsAllows = lsMode === 0 ? true : lsMode === 1 ? !lsHit : lsHit;
+      const prevK1 = this.relay('K1');
+      const k1 = !stop && (start || (latchOn && prevK1)) && lsAllows;
+      this.relays.set('K1', k1);
+      this.relays.set(cfg.solenoid, k1);
+      const valve = this.byId.get(cfg.valve);
+      if (valve) valve.cmd = k1 ? 1 : 0;
+    }
   }
 
   /* ---------- 計算 ---------- */
@@ -273,6 +320,7 @@ export class Sim {
   }
 
   private sub(h: number) {
+    if (this.electro) this.evalElectro();
     const { p, Q, G } = this;
     Q.fill(0);
     G.fill(0);
@@ -438,6 +486,7 @@ export class Sim {
       }
       case 'dcv32':
       case 'dcv42':
+      case 'dcv42sol':
       case 'dcv43':
         this.valve(el, h);
         break;
@@ -657,6 +706,7 @@ export class Sim {
           break;
         }
         case 'dcv42':
+        case 'dcv42sol':
         case 'dcv43': {
           const size = K_DCV * (c.size ?? 1);
           const pos = size * clamp((el.s - 0.25) / 0.6, 0, 1);

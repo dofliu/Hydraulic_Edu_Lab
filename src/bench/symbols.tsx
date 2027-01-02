@@ -18,6 +18,12 @@ export interface Live {
   flow: number;
   /** 負載的力（N） */
   load: number;
+  /** 電磁線圈是否通電 */
+  coilOn?: boolean;
+  /** 缸的行程（mm），用來放置極限開關 */
+  stroke?: number;
+  /** 目前觸發中的極限開關 id */
+  limitsOn?: Record<string, boolean>;
 }
 
 type BoxKind = 'par' | 'cross' | 'p2a' | 'a2t' | Centre;
@@ -134,6 +140,28 @@ export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement
           </g>
         </g>
       );
+    case 'dcv42sol': {
+      const on = Boolean(live.coilOn);
+      return (
+        <g>
+          <path d="M-16,34 V24 M16,34 V24 M-16,-34 V-24 M16,-34 V-24" />
+          <g transform={`translate(${((live.spool + 1) / 2) * 64},0)`}>
+            <Box kind="par" at={-64} />
+            <Box kind="cross" at={0} />
+            <rect x={-96} y={-24} width={128} height={48} />
+            <path d="M-32,-24 V24" />
+            {/* ISO 1219 single solenoid coil operator on left */}
+            <rect x={-122} y={-11} width={26} height={22} fill={on ? '#FFD34D' : '#FFFFFF'} stroke={on ? '#E5432D' : INK} strokeWidth={on ? 2.4 : 2} />
+            <path d="M-118,11 L-100,-11" stroke={on ? '#E5432D' : INK} strokeWidth={1.8} />
+            <text x={-109} y={-15} textAnchor="middle" className="bn-sym-text" fontSize={10} fill={on ? '#E5432D' : INK}>
+              {c.solenoid ?? 'Y1'}
+            </text>
+            {/* Spring return on right */}
+            <path d={`M32,0 ${SPRING}`} />
+          </g>
+        </g>
+      );
+    }
     case 'dcv42':
     case 'dcv32': {
       const three = c.kind === 'dcv32';
@@ -157,6 +185,7 @@ export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement
       const px = -100 + Math.max(0, Math.min(1, live.frac)) * STROKE_PX;
       const two = c.kind === 'cyl';
       const pull = live.load < 0;
+      const stroke = live.stroke ?? c.stroke ?? 200;
       return (
         <g>
           <rect x={-110} y={-20} width={px - 4 + 110} height={40} fill={pressureColor(live.bar.A ?? 0)} fillOpacity={0.4} stroke="none" />
@@ -169,6 +198,20 @@ export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement
           {live.load !== 0 && (
             <path d={pull ? `M${px + 208},0 H${px + 232}` : `M${px + 236},0 H${px + 212}`} stroke="#E2694A" strokeWidth={3} markerEnd="url(#bn-force)" />
           )}
+          {c.limits?.map((lim) => {
+            const lx = -100 + Math.max(0, Math.min(1, lim.at / Math.max(1, stroke))) * STROKE_PX + 197;
+            const hit = Boolean(live.limitsOn?.[lim.id]);
+            return (
+              <g key={lim.id} transform={`translate(${lx},-24)`}>
+                <line x1={0} y1={-12} x2={0} y2={6} stroke={hit ? '#19C37D' : '#FFD34D'} strokeWidth={2} strokeDasharray="3 2" />
+                <circle cx={0} cy={10} r={5} fill={hit ? '#19C37D' : '#FFFFFF'} stroke={hit ? '#0C7550' : INK} strokeWidth={2} />
+                <rect x={-18} y={-32} width={36} height={20} rx={5} fill={hit ? '#19C37D' : '#22313B'} stroke={hit ? '#FFFFFF' : '#FFD34D'} strokeWidth={1.6} />
+                <text x={0} y={-18} textAnchor="middle" fontSize={10.5} fontWeight={700} fill={hit ? '#0C2B1E' : '#FFD34D'} stroke="none">
+                  {lim.id}
+                </text>
+              </g>
+            );
+          })}
         </g>
       );
     }

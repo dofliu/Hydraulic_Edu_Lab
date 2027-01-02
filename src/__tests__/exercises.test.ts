@@ -127,6 +127,12 @@ const WRONG: [string, string, () => Work, string][] = [
   ['E-04', '洩壓口 ACC.T 未接回油箱', () => ({ hoses: without(sol('E-04').hoses, 'ACC.T', 'TK2.T'), settings: { RV: 50, ACC: 0 } }), 'T 口已接回油箱'],
   ['E-04', '單向閥裝反（CK 接反）', () => ({ hoses: swap(sol('E-04').hoses, 'CK.A', 'CK.B'), settings: { RV: 50, ACC: 0 } }), '蓄壓器充壓不足'],
   ['E-04', '主溢流閥設定過低（20 bar）', () => ({ hoses: sol('E-04').hoses, settings: { RV: 20, ACC: 0 } }), '目標 50 bar'],
+  ['F-01', '未接 K1 自保持（放開即縮回）', () => ({ hoses: sol('F-01').hoses, settings: { RV: 50, K1_HOLD: 0, LS2_NC: 1 } }), 'K1 自保持'],
+  ['F-01', '未接 LS2 極限開關（頂死發熱不復歸）', () => ({ hoses: sol('F-01').hoses, settings: { RV: 50, K1_HOLD: 1, LS2_NC: 0 } }), '自動縮回'],
+  ['F-01', 'LS2 誤接成常開 NO（無法啟動）', () => ({ hoses: sol('F-01').hoses, settings: { RV: 50, K1_HOLD: 1, LS2_NC: 2 } }), '常開（NO）'],
+  ['F-01', 'A、B 油管接反', () => ({ hoses: swap(sol('F-01').hoses, 'CY.A', 'CY.B'), settings: sol('F-01').settings }), '缸沒有伸出'],
+  ['F-01', '電磁閥回油 T 口未接', () => ({ hoses: without(sol('F-01').hoses, 'V1.T', 'PU.T'), settings: sol('F-01').settings }), 'T 口未接回油箱'],
+  ['F-01', '溢流閥設定過低（5 bar）', () => ({ hoses: sol('F-01').hoses, settings: { RV: 5, K1_HOLD: 1, LS2_NC: 1 } }), '目標 50 bar'],
 ];
 
 describe('典型錯誤', () => {

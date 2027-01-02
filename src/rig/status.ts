@@ -51,6 +51,24 @@ export function statusOf(ex: Exercise, sim: Sim): Verdict {
     }
   }
 
+  if (ex.rig.variant === 'solenoid') {
+    const k1 = sim.relay('K1');
+    const hit = sim.limitOn('LS2');
+    if (!sim.pumpOn) return ['off', k1 ? tr('泵停著，但控制線圈 Y1 已通電激磁。啟動泵開始測試。') : tr('泵停著。接好油管與接點後按「啟動」。')];
+    if (hit && k1) {
+      return ['warn', tr('已觸壓 LS2 但線圈仍吸持！溢流閥持續發熱（{0} kW），請確認 LS2 接成常閉 NC', sim.heatKw().toFixed(2))];
+    }
+    if (Math.abs(v) > 2) {
+      return ['on', v > 0 ? tr('線圈 Y1 通電，電磁閥推動缸伸出（{0} mm/s）', n0(Math.abs(v))) : tr('線圈 Y1 斷電，彈簧復歸帶動缸縮回（{0} mm/s）', n0(Math.abs(v)))];
+    }
+    if (x >= full - 3 && k1) {
+      return ['warn', tr('到達終點 {0} mm 仍停住發熱：請接上極限開關 LS2（NC）自動切斷 Y1', n0(x))];
+    }
+    if (x <= 3 && !k1) {
+      return ['on', tr('原點待命：按下 START 讓 K1 自保持，碰到 LS2 後自動復歸。')];
+    }
+  }
+
   if (ex.rig.variant === 'reducing') {
     const p1 = sim.bar(`${cy}.A`);
     if (!sim.pumpOn) return ['off', tr('泵停著。接好油管後按「啟動」。')];

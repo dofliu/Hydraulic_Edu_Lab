@@ -8,6 +8,8 @@ export interface Act {
   cmd?: Record<string, number>;
   /** 調整設定值 */
   set?: Record<string, number>;
+  /** 電氣按鈕狀態（例如 START / STOP） */
+  btn?: Record<string, boolean>;
 }
 
 export interface PortStat {
@@ -66,6 +68,7 @@ const SAMPLE = 1e-3;
 export function apply(sim: Sim, act?: Act) {
   if (!act) return;
   if (act.set) for (const [id, v] of Object.entries(act.set)) sim.set(id, v);
+  if (act.btn) for (const [id, v] of Object.entries(act.btn)) sim.setBtn(id, v);
   if (act.cmd) for (const [id, v] of Object.entries(act.cmd)) sim.setCmd(id, v);
   if (act.pump !== undefined) sim.setPump(act.pump);
 }

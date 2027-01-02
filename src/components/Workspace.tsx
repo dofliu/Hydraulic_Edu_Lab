@@ -12,6 +12,7 @@ import { passed, type StepResult } from '../sim/check';
 import { Sim } from '../sim/sim';
 import type { Comp, PortRef } from '../sim/types';
 import { loadDone, loadWork, markDone, saveWork } from '../store';
+import { LadderPanel } from './LadderPanel';
 import { Trend, type Sample } from './Trend';
 
 type Tab = 'task' | 'bench' | 'rig';
@@ -47,6 +48,10 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
 
   useEffect(() => {
     for (const id of ex.knobs) sim.set(id, settingOf(ex, work, id));
+    if (ex.electro) {
+      sim.set(ex.electro.latchKey, work.settings[ex.electro.latchKey] ?? 0);
+      sim.set(ex.electro.limitKey, work.settings[ex.electro.limitKey] ?? 0);
+    }
   }, [sim, ex, work]);
   useEffect(() => {
     sim.setPump(pump);
@@ -140,6 +145,8 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
       barB: cy && s.has(`${cy}.B`) ? s.bar(`${cy}.B`) : 0,
       accOil: s.has('ACC.P') ? s.accOil('ACC') : undefined,
       accBar: s.has('ACC.P') ? s.accBar('ACC') : undefined,
+      solenoidOn: ex.electro ? s.relay(ex.electro.solenoid) : undefined,
+      limitOn: ex.electro && ex.electro.limits.length > 0 ? s.limitOn(ex.electro.limits[0].id) : undefined,
       relief: s.lpm('RV'),
       load: cy ? Math.abs(ex.loads[cy]?.force ?? 0) : 0,
       fault: Boolean(s.fault),
@@ -309,6 +316,41 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
         </div>
         <p className="ws-swipe">{tr('實習台比螢幕寬，左右滑動可以看到另一半。')}</p>
         <p className="ws-how">{tr('點一個油口，再點另一個油口，就接上一條油管。點油管可以拆掉。同一個油口可以接好幾條。')}</p>
+        {ex.electro && (
+          <LadderPanel
+            latchOn={(work.settings[ex.electro.latchKey] ?? 0) === 1}
+            lsMode={work.settings[ex.electro.limitKey] ?? 0}
+            startPressed={sim.btn('START')}
+            stopPressed={sim.btn('STOP')}
+            lsHit={ex.electro.limits.length > 0 && sim.limitOn(ex.electro.limits[0].id)}
+            k1On={sim.relay('K1')}
+            y1On={sim.relay(ex.electro.solenoid)}
+            onToggleLatch={() =>
+              change(
+                {
+                  ...work,
+                  settings: {
+                    ...work.settings,
+                    [ex.electro!.latchKey]: (work.settings[ex.electro!.latchKey] ?? 0) === 1 ? 0 : 1,
+                  },
+                },
+                false
+              )
+            }
+            onCycleLs={() =>
+              change(
+                {
+                  ...work,
+                  settings: {
+                    ...work.settings,
+                    [ex.electro!.limitKey]: ((work.settings[ex.electro!.limitKey] ?? 0) + 1) % 3,
+                  },
+                },
+                false
+              )
+            }
+          />
+        )}
       </section>
 
       <section className="ws-ctl" aria-label={tr('操作面板')}>
@@ -330,6 +372,115 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
             {sim.fault ? tr('復歸') : pump ? tr('停止') : tr('啟動')}
           </button>
         </div>
+        {ex.electro && (
+          <>
+            <div className="ctl-group" role="group" aria-label={tr('電氣按鈕')}>
+              <span className="ctl-name">{tr('控制按鈕')}</span>
+              <div className="ctl-btn-row">
+                <button
+                  type="button"
+                  className="ctl-start"
+                  aria-pressed={sim.btn('START')}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                    sim.setBtn('START', true);
+                    setFrame((frameNo.current += 1));
+                  }}
+                  onPointerUp={() => {
+                    sim.setBtn('START', false);
+                    setFrame((frameNo.current += 1));
+                  }}
+                  onPointerCancel={() => {
+                    sim.setBtn('START', false);
+                    setFrame((frameNo.current += 1));
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      sim.setBtn('START', true);
+                      setFrame((frameNo.current += 1));
+                    }
+                  }}
+                  onKeyUp={() => {
+                    sim.setBtn('START', false);
+                    setFrame((frameNo.current += 1));
+                  }}
+                >
+                  START
+                </button>
+                <button
+                  type="button"
+                  className="ctl-stop"
+                  aria-pressed={sim.btn('STOP')}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                    sim.setBtn('STOP', true);
+                    setFrame((frameNo.current += 1));
+                  }}
+                  onPointerUp={() => {
+                    sim.setBtn('STOP', false);
+                    setFrame((frameNo.current += 1));
+                  }}
+                  onPointerCancel={() => {
+                    sim.setBtn('STOP', false);
+                    setFrame((frameNo.current += 1));
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      sim.setBtn('STOP', true);
+                      setFrame((frameNo.current += 1));
+                    }
+                  }}
+                  onKeyUp={() => {
+                    sim.setBtn('STOP', false);
+                    setFrame((frameNo.current += 1));
+                  }}
+                >
+                  STOP
+                </button>
+              </div>
+            </div>
+            <div className="ctl-group" role="group" aria-label={tr('K1 自保持接點')}>
+              <span className="ctl-name">{tr('K1 自保持')}</span>
+              <div className="ctl-seg">
+                <button
+                  type="button"
+                  aria-pressed={(work.settings[ex.electro.latchKey] ?? 0) === 0}
+                  onClick={() => change({ ...work, settings: { ...work.settings, [ex.electro!.latchKey]: 0 } }, false)}
+                >
+                  {tr('未接')}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={(work.settings[ex.electro.latchKey] ?? 0) === 1}
+                  onClick={() => change({ ...work, settings: { ...work.settings, [ex.electro!.latchKey]: 1 } }, false)}
+                >
+                  {tr('已接')}
+                </button>
+              </div>
+            </div>
+            <div className="ctl-group" role="group" aria-label={tr('LS2 極限開關接法')}>
+              <span className="ctl-name">{tr('LS2 接法')}</span>
+              <div className="ctl-seg">
+                {(
+                  [
+                    [0, tr('未接')],
+                    [1, tr('NC 常閉')],
+                    [2, tr('NO 常開')],
+                  ] as [number, string][]
+                ).map(([val, lbl]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    aria-pressed={(work.settings[ex.electro!.limitKey] ?? 0) === val}
+                    onClick={() => change({ ...work, settings: { ...work.settings, [ex.electro!.limitKey]: val } }, false)}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
         {Object.entries(ex.levers).map(([id, lv]) => {
           const pos = sim.cmd(id);
           const three = comp(id).kind === 'dcv43';

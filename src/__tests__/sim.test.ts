@@ -611,3 +611,114 @@ describe('數值穩定', () => {
   });
 });
 
+describe('電氣油壓：電磁閥、自保持與極限開關', () => {
+  const VSOL: Comp = { ...at, id: 'V1', kind: 'dcv42sol', solenoid: 'Y1' };
+  const electro = {
+    kind: 'latchReturn' as const,
+    valve: 'V1',
+    solenoid: 'Y1',
+    limits: [{ id: 'LS2', cyl: 'CY', at: 200, dir: 'high' as const }],
+    latchKey: 'K1_HOLD',
+    limitKey: 'LS2_NC',
+  };
+  const solHoses = [...base, ...hose('PU.P-V1.P', 'V1.T-PU.T', 'V1.A-CY.A', 'V1.B-CY.B')];
+
+  it('有 K1 自保持與 LS2 NC：短按 START 後自動伸到底再復歸', () => {
+    const sim = new Sim({
+      comps: [PU, RV, G1, VSOL, CY],
+      hoses: solHoses,
+      settings: { RV: 50, K1_HOLD: 1, LS2_NC: 1 },
+      loads: { CY: { force: 800, friction: 30 } },
+      electro,
+    });
+    sim.setPump(true);
+    sim.setBtn('START', true);
+    measure(sim, 0.4);
+    expect(sim.relay('K1')).toBe(true);
+    expect(sim.relay('Y1')).toBe(true);
+    expect(sim.mm('CY')).toBeGreaterThan(15);
+
+    sim.setBtn('START', false);
+    measure(sim, 1.0);
+    expect(sim.relay('K1')).toBe(true); // 自保持生效
+    expect(sim.mm('CY')).toBeGreaterThan(80);
+
+    measure(sim, 3.4); // 撞擊 LS2 後自動斷電並快速縮回
+    expect(sim.relay('K1')).toBe(false);
+    expect(sim.relay('Y1')).toBe(false);
+    expect(sim.mm('CY')).toBeLessThan(2);
+  });
+
+  it('沒有 K1 自保持：放開 START 立即斷電縮回', () => {
+    const sim = new Sim({
+      comps: [PU, RV, G1, VSOL, CY],
+      hoses: solHoses,
+      settings: { RV: 50, K1_HOLD: 0, LS2_NC: 1 },
+      loads: { CY: { force: 800, friction: 30 } },
+      electro,
+    });
+    sim.setPump(true);
+    sim.setBtn('START', true);
+    measure(sim, 0.4);
+    expect(sim.relay('K1')).toBe(true);
+    sim.setBtn('START', false);
+    measure(sim, 1.0);
+    expect(sim.relay('K1')).toBe(false);
+    expect(sim.mm('CY')).toBeLessThan(2);
+  });
+
+  it('未接 LS2：伸到 200 mm 後頂死發熱不會自動縮回', () => {
+    const sim = new Sim({
+      comps: [PU, RV, G1, VSOL, CY],
+      hoses: solHoses,
+      settings: { RV: 50, K1_HOLD: 1, LS2_NC: 0 },
+      loads: { CY: { force: 800, friction: 30 } },
+      electro,
+    });
+    sim.setPump(true);
+    sim.setBtn('START', true);
+    measure(sim, 0.4);
+    sim.setBtn('START', false);
+    measure(sim, 3.0);
+    expect(sim.relay('Y1')).toBe(true);
+    expect(sim.mm('CY')).toBeGreaterThan(198);
+    expect(sim.heatKw()).toBeGreaterThan(0.3);
+  });
+
+  it('LS2 誤接成常開 NO：起始時無法吸持啟動', () => {
+    const sim = new Sim({
+      comps: [PU, RV, G1, VSOL, CY],
+      hoses: solHoses,
+      settings: { RV: 50, K1_HOLD: 1, LS2_NC: 2 },
+      loads: { CY: { force: 800, friction: 30 } },
+      electro,
+    });
+    sim.setPump(true);
+    sim.setBtn('START', true);
+    measure(sim, 0.4);
+    expect(sim.relay('K1')).toBe(false);
+    expect(sim.mm('CY')).toBeLessThan(1);
+  });
+
+  it('STOP 按鈕具有最高優先權，途中按下立即斷電復歸', () => {
+    const sim = new Sim({
+      comps: [PU, RV, G1, VSOL, CY],
+      hoses: solHoses,
+      settings: { RV: 50, K1_HOLD: 1, LS2_NC: 1 },
+      loads: { CY: { force: 800, friction: 30 } },
+      electro,
+    });
+    sim.setPump(true);
+    sim.setBtn('START', true);
+    measure(sim, 0.4);
+    sim.setBtn('START', false);
+    measure(sim, 0.6);
+    expect(sim.mm('CY')).toBeGreaterThan(50);
+
+    sim.setBtn('STOP', true);
+    measure(sim, 1.0);
+    expect(sim.relay('K1')).toBe(false);
+    expect(sim.mm('CY')).toBeLessThan(2);
+  });
+});
+

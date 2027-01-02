@@ -13,6 +13,7 @@ export interface SimCue {
   pump?: boolean;
   cmd?: Record<string, number>;
   set?: Record<string, number>;
+  btn?: Record<string, boolean>;
   /** Phase status badge shown on screen */
   badge?: string;
 }
@@ -402,6 +403,56 @@ export const SHORT_SPECS: Record<string, ShortSpec> = {
       '#Hydraulics #FluidPower #Accumulator #IndustrialAutomation #MechanicalEngineering #Manufacturing #ISO1219 #NCUT #Shorts',
     ].join('\n'),
     ytTags: ['Hydraulics', 'FluidPower', 'Accumulator', 'IndustrialAutomation', 'MechanicalEngineering', 'Manufacturing', 'ISO1219', 'NCUT', 'Shorts'],
+  },
+  'F-01': {
+    id: 'F-01',
+    slug: 'F-01-solenoid-limit-switch',
+    unitLabel: 'Unit F · Electro-Hydraulics',
+    title: 'Solenoid Valve & Limit Switch',
+    hookTitle: 'Still Holding a Manual Lever?\nAutomate It With K1 & LS2!',
+    hookSub: 'Replace hand levers with a 24V DC relay latch and automatic end-of-stroke limit switch return!',
+    wiringBadge: '4/2 Single Solenoid + 24V DC Latch & LS2 (NC)',
+    wiringCaption: 'Connect 4/2 solenoid valve Y1 to the cylinder, latch K1 across START, and wire LS2 as Normally Closed (NC).',
+    highlightPorts: ['PU.P', 'V1.P', 'V1.T', 'PU.T', 'V1.A', 'CY.A', 'V1.B', 'CY.B'],
+    simIntroCaption: 'Pulse START briefly: K1 latches coil Y1 ON so the cylinder extends hands-free at 82 mm/s (13 bar)!',
+    simMidCaption: 'At 200 mm, LS2 (NC) opens, cuts K1 & Y1, and the spring valve auto-retracts the cylinder home!',
+    simMidAt: 14.0,
+    cues: [
+      { at: 0.0, pump: true, set: { RV: 50, K1_HOLD: 1, LS2_NC: 1 }, btn: { START: true }, badge: 'Pulse START · K1 & Y1 Energize' },
+      { at: 0.4, btn: { START: false }, badge: 'START Released · K1 Latching Holds Y1 ON' },
+      { at: 2.45, badge: 'LS2 (NC) Triggered at 200 mm · Auto-Return!' },
+      { at: 3.3, badge: 'Home Position (0 mm) · Cycle Complete' },
+      { at: 5.0, btn: { START: true }, badge: 'Cycle 2: START Pressed' },
+      { at: 5.4, btn: { START: false }, badge: 'Extending Under K1 Self-Hold' },
+      { at: 6.2, btn: { STOP: true }, badge: 'STOP (NC) Pressed · Immediate Retract!' },
+      { at: 7.4, btn: { STOP: false }, badge: 'Safe Standby at 0 mm' },
+    ],
+    compareTitle: 'Direct Pushbutton vs. Latch + LS2 Auto-Return',
+    compareRows: [
+      { label: 'No K1 Latch (Momentary Only)', valueText: 'Drops on Release (Stops Mid-Stroke)', pct: 32, tone: 'bad' },
+      { label: 'No LS2 Limit Switch', valueText: 'Deadheads at 200 mm (50 bar / 0.33 kW)', pct: 100, tone: 'warn' },
+      { label: 'K1 Latch + LS2 (NC) + STOP', valueText: 'Auto 200 mm Cycle · Safe Return', pct: 100, tone: 'good' },
+    ],
+    takeaway: 'K1 NO keeps Y1 latched after releasing START; LS2 NC breaks at 200 mm for safe automatic return!',
+    compareCaption: 'Next up in Unit F: Single Cycle & Continuous Reciprocation with LS1 and LS2!',
+    nextTeaser: 'Next: F-02 Single & Continuous Reciprocation',
+    ytTitle: 'Automate a Hydraulic Cylinder in 30s! Solenoid Valve & Limit Switch #Shorts',
+    ytDescription: [
+      'Manual hydraulic levers require an operator to stand and hold the valve every single cycle.',
+      'Upgrade to Electro-Hydraulics with a 4/2 single-solenoid spring-return valve (Y1) and a 24V DC relay ladder:',
+      '- Relay Latching (K1 NO): Wired in parallel with the momentary START button so Y1 stays energized after release.',
+      '- Extend Motion: 4 L/min into a 32 mm bore drives an 800 N load at ~82 mm/s (~13 bar including friction & valve drop).',
+      '- End-of-Stroke Limit Switch (LS2 NC): Wired in series as Normally Closed. At 200 mm it breaks K1, cuts Y1, and the spring valve automatically retracts the cylinder home.',
+      '- Priority STOP (NC): Cuts control power anytime for immediate spring-return safety.',
+      '',
+      'Produced by:',
+      "Prof. Jui-Hung Liu's Lab",
+      'Department of Intelligent Automation Engineering',
+      'National Chin-Yi University of Technology (NCUT)',
+      '',
+      '#Hydraulics #ElectroHydraulics #SolenoidValve #LimitSwitch #FluidPower #Automation #LadderLogic #NCUT #Shorts',
+    ].join('\n'),
+    ytTags: ['Hydraulics', 'ElectroHydraulics', 'SolenoidValve', 'LimitSwitch', 'FluidPower', 'LadderLogic', 'Automation', 'NCUT', 'Shorts'],
   },
 };
 
