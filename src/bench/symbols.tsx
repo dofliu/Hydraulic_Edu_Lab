@@ -18,6 +18,18 @@ export interface Live {
   flow: number;
   /** 負載的力（N） */
   load: number;
+  /** 電氣油壓控制即時狀態 */
+  electro?: {
+    pb1: boolean;
+    pb2: boolean;
+    k1: boolean;
+    y1: boolean;
+    lsActive: boolean;
+    lsTripped: boolean;
+    latch: boolean;
+    limit: boolean;
+    lsMm: number;
+  };
 }
 
 type BoxKind = 'par' | 'cross' | 'p2a' | 'a2t' | Centre;
@@ -365,6 +377,150 @@ export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement
           <path d="M15,20 Q20,24 25,20 M15,28 Q20,24 25,28" stroke={INK} strokeWidth={1.4} fill="none" />
           <path d="M12,29 L28,15" markerEnd="url(#bn-arrow)" stroke={INK} strokeWidth={1.4} />
           <path d="M20,18 V10 M15,10 H25" stroke={INK} strokeWidth={1.5} />
+        </g>
+      );
+    }
+    case 'dcv42sol': {
+      const y1On = live.spool > 0.25 || Boolean(live.electro?.y1);
+      const y2On = live.spool < -0.25 && c.coil === 'double';
+      const shift = ((live.spool + 1) / 2) * 64;
+      const dbl = c.coil === 'double';
+      return (
+        <g>
+          <path d="M-16,34 V24 M16,34 V24 M-16,-34 V-24 M16,-34 V-24" />
+          <g transform={`translate(${shift},0)`}>
+            <Box kind="par" at={-64} />
+            <Box kind="cross" at={0} />
+            <rect x={-96} y={-24} width={128} height={48} />
+            <path d="M-32,-24 V24" />
+            {/* Solenoid Y1 (left) */}
+            <rect x={-122} y={-10} width={26} height={20} fill={y1On ? '#19C37D' : '#FFFFFF'} stroke={y1On ? '#0c7550' : INK} />
+            <path d="M-118,10 L-100,-10" stroke={y1On ? '#0c4f35' : INK} strokeWidth={1.6} />
+            <text x={-109} y={-14} textAnchor="middle" className="bn-sym-text" fontSize={10} fill={y1On ? '#0c7550' : '#4a5560'}>
+              Y1
+            </text>
+            {/* Spring return or second solenoid Y2 (right) */}
+            {dbl ? (
+              <g>
+                <rect x={32} y={-10} width={26} height={20} fill={y2On ? '#2E6FD9' : '#FFFFFF'} stroke={y2On ? '#1b4f9c' : INK} />
+                <path d="M36,10 L54,-10" stroke={y2On ? '#FFFFFF' : INK} strokeWidth={1.6} />
+                <text x={45} y={-14} textAnchor="middle" className="bn-sym-text" fontSize={10} fill={y2On ? '#1b4f9c' : '#4a5560'}>
+                  Y2
+                </text>
+              </g>
+            ) : (
+              <path d={`M32,0 ${SPRING}`} />
+            )}
+          </g>
+        </g>
+      );
+    }
+    case 'limit': {
+      const hit = Boolean(live.electro?.lsActive);
+      const en = Boolean(live.electro?.limit);
+      return (
+        <g>
+          {/* Mounting base & roller arm */}
+          <rect x={-18} y={-18} width={36} height={26} rx={4} fill={hit ? '#d6f5e7' : '#FFFFFF'} stroke={hit ? '#0c7550' : INK} strokeWidth={1.8} />
+          <circle cx={0} cy={-5} r={5} fill={hit ? '#19C37D' : en ? '#ffd34d' : '#c0c8ce'} stroke="none" />
+          <path d={hit ? 'M0,8 L-6,17' : 'M0,8 L4,17'} stroke={hit ? '#0c7550' : INK} strokeWidth={2.2} />
+          <circle cx={hit ? -6 : 4} cy={18} r={4.5} fill={hit ? '#19C37D' : '#FFFFFF'} stroke={hit ? '#0c7550' : INK} strokeWidth={1.8} />
+          <text x={0} y={-2} textAnchor="middle" className="bn-sym-text" fontSize={1} fill="none">
+            {' '}
+          </text>
+        </g>
+      );
+    }
+    case 'relay': {
+      const el = live.electro;
+      const pb1 = Boolean(el?.pb1);
+      const pb2 = Boolean(el?.pb2);
+      const k1 = Boolean(el?.k1);
+      const y1 = Boolean(el?.y1);
+      const lsAct = Boolean(el?.lsActive);
+      const latch = Boolean(el?.latch);
+      const lim = Boolean(el?.limit);
+      const lsOpen = lim && lsAct;
+      const busCol = '#3b4a56';
+      const hotCol = '#0c7550';
+      const hotFill = '#19C37D';
+      const cutCol = '#c9341b';
+      const railL = -88;
+      const railR = 88;
+      return (
+        <g fontFamily="var(--mono)">
+          {/* Power rails */}
+          <path d={`M${railL},-58 V62 M${railR},-58 V62`} stroke={busCol} strokeWidth={2.4} />
+          <text x={railL} y={-64} textAnchor="middle" className="bn-sym-text" fontSize={9.5} fill="#c9341b">
+            +24V
+          </text>
+          <text x={railR} y={-64} textAnchor="middle" className="bn-sym-text" fontSize={9.5} fill="#2e6fd9">
+            0V
+          </text>
+
+          {/* Rung 1: PB2(NC) -> [PB1(NO) || K1(NO)] -> LS1(NC) -> (K1) */}
+          <path d={`M${railL},-28 H-74`} stroke={!pb2 ? hotCol : busCol} strokeWidth={2} />
+          {/* PB2 NC */}
+          <path d="M-74,-28 V-24 M-56,-28 V-24" stroke={!pb2 ? hotCol : busCol} strokeWidth={1.8} />
+          <path d={pb2 ? 'M-74,-34 H-56' : 'M-74,-26 H-56'} stroke={pb2 ? cutCol : hotCol} strokeWidth={2.2} />
+          <text x={-65} y={-42} textAnchor="middle" className="bn-sym-text" fontSize={9.5}>
+            PB2
+          </text>
+
+          <path d="M-56,-28 H-42" stroke={!pb2 ? hotCol : busCol} strokeWidth={2} />
+          {/* PB1 NO branch */}
+          <path d="M-42,-28 H-32 M-14,-28 H-2" stroke={pb1 && !pb2 ? hotCol : busCol} strokeWidth={2} />
+          <path d={pb1 ? 'M-32,-28 H-14' : 'M-32,-35 L-14,-28'} stroke={pb1 ? hotCol : busCol} strokeWidth={2.2} />
+          <text x={-23} y={-42} textAnchor="middle" className="bn-sym-text" fontSize={9.5}>
+            PB1
+          </text>
+
+          {/* Parallel K1 Seal-In Latch branch */}
+          <path d="M-42,-28 V8 H-30 M-16,8 H-2 V-28" stroke={latch && k1 ? hotCol : '#8c9aa4'} strokeWidth={1.7} strokeDasharray={latch ? undefined : '4 3'} />
+          <path d="M-28,2 V14 M-18,2 V14" stroke={latch ? (k1 ? hotCol : INK) : '#9aa6b0'} strokeWidth={2} />
+          {!latch && <path d="M-31,14 L-15,2" stroke={cutCol} strokeWidth={1.6} />}
+          <text x={-23} y={28} textAnchor="middle" className="bn-sym-text" fontSize={9} fill={latch ? (k1 ? hotCol : '#3b4a56') : cutCol}>
+            {latch ? 'K1' : 'OFF'}
+          </text>
+
+          {/* LS1 NC or BYPASS */}
+          <path d="M-2,-28 H14 M36,-28 H54" stroke={!lsOpen && k1 ? hotCol : busCol} strokeWidth={2} />
+          {lim ? (
+            <g>
+              <path d="M14,-28 V-24 M36,-28 V-24" stroke={!lsOpen && k1 ? hotCol : INK} strokeWidth={1.8} />
+              <path d={lsOpen ? 'M14,-35 L36,-29' : 'M14,-25 H36'} stroke={lsOpen ? cutCol : k1 ? hotCol : INK} strokeWidth={2.2} />
+              <text x={25} y={-42} textAnchor="middle" className="bn-sym-text" fontSize={9.5} fill={lsOpen ? cutCol : INK}>
+                LS1
+              </text>
+            </g>
+          ) : (
+            <g>
+              <path d="M14,-28 H36" stroke="#d9930d" strokeWidth={2.2} strokeDasharray="4 3" />
+              <text x={25} y={-42} textAnchor="middle" className="bn-sym-text" fontSize={9} fill="#b87600">
+                BYP
+              </text>
+            </g>
+          )}
+
+          {/* K1 Relay Coil */}
+          <circle cx={66} cy={-28} r={12} fill={k1 ? hotFill : '#FFFFFF'} stroke={k1 ? hotCol : INK} strokeWidth={2} />
+          <text x={66} y={-24.5} textAnchor="middle" className="bn-sym-text" fontSize={9.5} fill={k1 ? '#ffffff' : INK}>
+            K1
+          </text>
+          <path d={`M78,-28 H${railR}`} stroke={k1 ? hotCol : busCol} strokeWidth={2} />
+
+          {/* Rung 2: K1(NO) -> [Y1] Solenoid */}
+          <path d={`M${railL},48 H-28 M-14,48 H50 M82,48 H${railR}`} stroke={y1 ? hotCol : busCol} strokeWidth={2} />
+          <path d="M-28,42 V54 M-14,42 V54" stroke={y1 ? hotCol : INK} strokeWidth={2} />
+          {y1 && <path d="M-28,48 H-14" stroke={hotCol} strokeWidth={2} />}
+          <text x={-21} y={67} textAnchor="middle" className="bn-sym-text" fontSize={9} fill={y1 ? hotCol : '#3b4a56'}>
+            K1
+          </text>
+          <rect x={50} y={37} width={32} height={22} rx={3} fill={y1 ? hotFill : '#FFFFFF'} stroke={y1 ? hotCol : INK} strokeWidth={2} />
+          <path d="M54,59 L78,37" stroke={y1 ? '#0c4f35' : '#8c9aa4'} strokeWidth={1.4} />
+          <text x={66} y={52} textAnchor="middle" className="bn-sym-text" fontSize={9.5} fill={y1 ? '#ffffff' : INK}>
+            Y1
+          </text>
         </g>
       );
     }

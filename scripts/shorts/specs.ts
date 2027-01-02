@@ -13,6 +13,8 @@ export interface SimCue {
   pump?: boolean;
   cmd?: Record<string, number>;
   set?: Record<string, number>;
+  pb1?: boolean;
+  pb2?: boolean;
   /** Phase status badge shown on screen */
   badge?: string;
 }
@@ -402,6 +404,58 @@ export const SHORT_SPECS: Record<string, ShortSpec> = {
       '#Hydraulics #FluidPower #Accumulator #IndustrialAutomation #MechanicalEngineering #Manufacturing #ISO1219 #NCUT #Shorts',
     ].join('\n'),
     ytTags: ['Hydraulics', 'FluidPower', 'Accumulator', 'IndustrialAutomation', 'MechanicalEngineering', 'Manufacturing', 'ISO1219', 'NCUT', 'Shorts'],
+  },
+  'F-01': {
+    id: 'F-01',
+    slug: 'F-01-solenoid-limit-switch',
+    unitLabel: 'Unit F · Electro-Hydraulics',
+    title: 'Solenoid Valve & Limit Switch',
+    hookTitle: 'One Button Tap...\nFull Auto Stroke & Return?',
+    hookSub: 'Replace manual levers with a 4/2 solenoid valve, relay latch K1, and limit switch LS1!',
+    wiringBadge: 'Single-Solenoid 4/2 Valve + 24 VDC Ladder',
+    wiringCaption: 'Wire P, T, A, and B hoses to the 4/2 solenoid valve; enable K1 seal-in latch and LS1 NC break at 180 mm.',
+    highlightPorts: ['PU.P', 'V1.P', 'V1.T', 'PU.T', 'V1.A', 'CY.A', 'V1.B', 'CY.B'],
+    simIntroCaption: 'Tap PB1 once: relay K1 latches coil Y1 ON and extends the slide hands-free at 82 mm/s (12.7 bar)!',
+    simMidCaption: 'At 180 mm the rod strikes LS1, breaking K1 so the spring returns the slide home at 135 mm/s!',
+    simMidAt: 14.3,
+    cues: [
+      { at: 0.0, pump: true, pb1: false, pb2: false, set: { RV: 60, K1: 1, LS1: 1 }, badge: 'Ready · 0 mm' },
+      { at: 0.6, pb1: true, badge: 'PB1 Pulse · K1 Latches' },
+      { at: 1.0, pb1: false, badge: 'Y1 Latched · 82 mm/s' },
+      { at: 2.75, badge: 'LS1 Tripped (180 mm)' },
+      { at: 2.95, badge: 'Spring Return · 135 mm/s' },
+      { at: 4.1, pb1: true, badge: 'Cycle #2 · PB1 Pulse' },
+      { at: 4.5, pb1: false, badge: 'Auto Extend · 82 mm/s' },
+      { at: 6.25, badge: 'LS1 Cut · Auto-Return!' },
+    ],
+    compareTitle: 'Manual Jog vs. Bypassed LS1 vs. Full Auto',
+    compareRows: [
+      { label: 'Jog Only (K1 Latch OFF)', valueText: 'Drops on Release (Manual Hold)', pct: 24, tone: 'bad' },
+      { label: 'LS1 Bypassed (No Auto-Return)', valueText: '200 mm Stall · 60.7 bar · 0.39 kW Heat', pct: 100, tone: 'warn' },
+      { label: 'K1 Latch + LS1 NC Auto-Return', valueText: '82 Out / 135 Back mm/s · Safe Home', pct: 82, tone: 'good' },
+    ],
+    takeaway: 'K1 seal-in holds Y1 ON after a brief tap; series NC limit switch LS1 breaks the latch at 180 mm to stop deadhead relief heat!',
+    compareCaption: 'Want continuous back-and-forth cycling? Next up: Double-Solenoid Reciprocation!',
+    nextTeaser: 'Next: F-02 Single & Continuous Reciprocation',
+    ytTitle: 'One Tap Auto-Return Hydraulics! Solenoid Valve, Relay Latch & Limit Switch in 30s #Shorts',
+    ytDescription: [
+      'How do automated hydraulic machines extend and retract from a single brief push-button tap?',
+      'Combine a 4/2 single-solenoid spring-return valve with a 24 VDC relay latching circuit and an end-of-stroke limit switch!',
+      '',
+      'Key Electro-Hydraulic Concepts:',
+      '- Single-Solenoid 4/2 Valve: Energizing coil Y1 shifts P->A, B->T to extend; de-energizing lets the spring snap back to P->B, A->T to retract.',
+      '- Relay Self-Holding Latch (K1): Wiring a K1 NO contact in parallel with NO start button PB1 keeps Y1 energized after you release your finger. Without it, the valve only jogs.',
+      '- NC Limit Switch (LS1 at 180 mm): Wired in series with coil K1. When the piston rod hits the roller, LS1 opens to cut power immediately, preventing a 200 mm hard-stop stall over the 60 bar relief valve (0.39 kW wasted heat).',
+      '- Real Simulation Telemetry: 82 mm/s extend (12.7 bar), 135 mm/s spring return (23.3 bar), zero cavitation.',
+      '',
+      'Produced by:',
+      "Prof. Jui-Hung Liu's Lab",
+      'Department of Intelligent Automation Engineering',
+      'National Chin-Yi University of Technology (NCUT)',
+      '',
+      '#Hydraulics #ElectroHydraulics #SolenoidValve #LimitSwitch #FluidPower #Automation #ISO1219 #NCUT #Shorts',
+    ].join('\n'),
+    ytTags: ['Hydraulics', 'ElectroHydraulics', 'SolenoidValve', 'LimitSwitch', 'RelayLatch', 'FluidPower', 'Automation', 'ISO1219', 'NCUT', 'Shorts'],
   },
 };
 

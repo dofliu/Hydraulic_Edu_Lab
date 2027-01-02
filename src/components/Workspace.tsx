@@ -32,6 +32,7 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
   const [confirm, setConfirm] = useState<'' | 'solution' | 'clear'>('');
   const frameNo = useRef(0);
   const trend = useRef<Sample[]>([]);
+  const pb1DownAt = useRef(0);
 
   // 油管一改，迴路就重新組一次；缸的位置和手把留在原處
   const before = useRef<Sim | null>(null);
@@ -140,6 +141,7 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
       barB: cy && s.has(`${cy}.B`) ? s.bar(`${cy}.B`) : 0,
       accOil: s.has('ACC.P') ? s.accOil('ACC') : undefined,
       accBar: s.has('ACC.P') ? s.accBar('ACC') : undefined,
+      electro: s.hasElectro() ? s.electro() : undefined,
       relief: s.lpm('RV'),
       load: cy ? Math.abs(ex.loads[cy]?.force ?? 0) : 0,
       fault: Boolean(s.fault),
@@ -357,10 +359,82 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
             </div>
           );
         })}
+        {sim.hasElectro() && (() => {
+          const el = sim.electro();
+          return (
+            <div className="ctl-group" role="group" aria-label={tr('電氣按鈕')}>
+              <span className="ctl-name">{tr('控制按鈕（24 VDC）')}</span>
+              <div className="ctl-pb-row">
+                <button
+                  type="button"
+                  className="ctl-hold"
+                  aria-pressed={el.pb1 || el.k1}
+                  onPointerDown={() => {
+                    pb1DownAt.current = performance.now();
+                    sim.setPB1(true);
+                    setFrame((frameNo.current += 1));
+                  }}
+                  onPointerUp={() => {
+                    const held = performance.now() - pb1DownAt.current;
+                    if (held < 260) sim.pulsePB1(0.35);
+                    else sim.setPB1(false);
+                    setFrame((frameNo.current += 1));
+                  }}
+                  onPointerLeave={() => {
+                    if (sim.pb1 && performance.now() - pb1DownAt.current >= 260) {
+                      sim.setPB1(false);
+                      setFrame((frameNo.current += 1));
+                    }
+                  }}
+                  onClick={(e) => {
+                    if (e.detail === 0) {
+                      sim.pulsePB1(0.35);
+                      setFrame((frameNo.current += 1));
+                    }
+                  }}
+                >
+                  {tr('PB1 啟動')}
+                  <small>{el.k1 ? tr('K1 激磁中') : el.pb1 ? tr('按下中') : tr('點按觸發')}</small>
+                </button>
+                <button
+                  type="button"
+                  className="ctl-stop"
+                  onClick={() => {
+                    sim.setPB2(true);
+                    window.setTimeout(() => {
+                      simRef.current.setPB2(false);
+                      setFrame((frameNo.current += 1));
+                    }, 120);
+                    setFrame((frameNo.current += 1));
+                  }}
+                >
+                  {tr('PB2 停止')}
+                  <small>{tr('常閉復歸')}</small>
+                </button>
+              </div>
+            </div>
+          );
+        })()}
         {ex.knobs.map((id) => {
           const c = comp(id);
-          const [lo, hi] = c.range ?? [0, 100];
           const v = settingOf(ex, work, id);
+          if (c.kind === 'relay' || c.kind === 'limit') {
+            const on = v >= 0.5;
+            return (
+              <div className="ctl-group" key={id} role="group" aria-label={c.name}>
+                <span className="ctl-name">{c.kind === 'relay' ? tr('K1 自保持接點') : tr('LS1 極限開關（{0} mm）', c.stroke ?? 180)}</span>
+                <div className="ctl-toggle">
+                  <button type="button" className="warn" aria-pressed={!on} onClick={() => setKnob(id, 0)}>
+                    {c.kind === 'relay' ? tr('關閉（寸動）') : tr('旁路（不切斷）')}
+                  </button>
+                  <button type="button" aria-pressed={on} onClick={() => setKnob(id, 1)}>
+                    {c.kind === 'relay' ? tr('接通（自保持）') : tr('常閉自動退回')}
+                  </button>
+                </div>
+              </div>
+            );
+          }
+          const [lo, hi] = c.range ?? [0, 100];
           const isPressure = c.kind === 'relief' || c.kind === 'counterbalance' || c.kind === 'sequence' || c.kind === 'reducing';
           const unit = isPressure ? 'bar' : '%';
           return (
@@ -463,6 +537,21 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
               </div>
             </>
           )}
+          {sim.hasElectro() && (() => {
+            const el = sim.electro();
+            return (
+              <>
+                <div>
+                  <dt>{tr('繼電器 K1 / 線圈 Y1')}</dt>
+                  <dd>{el.y1 ? tr('通電') : tr('斷電')}</dd>
+                </div>
+                <div>
+                  <dt>{tr('極限開關 LS1')}</dt>
+                  <dd>{el.lsActive ? tr('已觸發') : el.limit ? tr('待命中') : tr('旁路')}</dd>
+                </div>
+              </>
+            );
+          })()}
         </dl>
         <Trend samples={trend.current} frame={frameNo.current} stroke={cy ? sim.strokeMm(cy) : 0} />
       </section>

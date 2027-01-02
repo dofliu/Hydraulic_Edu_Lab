@@ -51,6 +51,26 @@ export function statusOf(ex: Exercise, sim: Sim): Verdict {
     }
   }
 
+  if (ex.rig.variant === 'electro' && sim.hasElectro()) {
+    const el = sim.electro();
+    if (!sim.pumpOn) return ['off', tr('泵停著。接好油管後按「啟動」，再按 PB1 啟動按鈕。')];
+    if (el.k1 && Math.abs(v) > 2) {
+      return ['on', el.latch ? tr('K1 自保持中：線圈 Y1 通電，滑台伸出 {0} mm/s（目標觸發 LS1：{1} mm）', n0(Math.abs(v)), n0(el.lsMm)) : tr('寸動伸出中（未開自保持）：放開 PB1 就會立即退回')];
+    }
+    if (!el.k1 && v < -2) {
+      return ['on', el.lsTripped ? tr('LS1（{0} mm）已觸發切斷 K1！彈簧復歸自動縮回中（{1} mm/s）', n0(el.lsMm), n0(Math.abs(v))) : tr('線圈 Y1 斷電，彈簧復歸縮回中（{0} mm/s）', n0(Math.abs(v)))];
+    }
+    if (x >= full - 1 && el.k1 && !el.limit) {
+      return ['warn', tr('LS1 極限開關未接通！缸撞到底端並頂在溢流閥（{0} bar），{1} kW 變成熱', n0(pP), sim.heatKw().toFixed(2))];
+    }
+    if (x >= full - 1 && spill > 0.5) {
+      return ['warn', tr('滑台卡在 {0} mm 溢流中（{1} bar）：檢查 K1/LS1 設定或按 PB2 停止', n0(x), n0(pP))];
+    }
+    if (x <= 1 && !el.k1) {
+      return ['on', el.lsTripped ? tr('單次循環完成：已自動退回原點（0 mm），K1/Y1 斷電待機') : tr('待機中（0 mm）：確認 K1 自保持與 LS1 接通後按 PB1')];
+    }
+  }
+
   if (ex.rig.variant === 'reducing') {
     const p1 = sim.bar(`${cy}.A`);
     if (!sim.pumpOn) return ['off', tr('泵停著。接好油管後按「啟動」。')];

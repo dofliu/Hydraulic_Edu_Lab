@@ -25,6 +25,15 @@ export interface RigState {
   seqOpen?: boolean;
   accOil?: number;
   accBar?: number;
+  /** 電氣油壓狀態（F-01 電磁閥與極限開關） */
+  electro?: {
+    k1: boolean;
+    y1: boolean;
+    lsActive: boolean;
+    latch: boolean;
+    limit: boolean;
+    lsMm: number;
+  };
   /** 系統壓力、缸兩側壓力（bar） */
   bar: number;
   barA: number;
@@ -163,6 +172,17 @@ function slide(s: RigState): Iso {
     const accP = s.accBar ?? (s.barA > 10 ? s.barA : s.bar);
     g.tag(ax, ay, 2.8, -48, -46, `${n0(accP)} bar`, accP > 2, accP > 40 ? 'ok' : 'info');
     g.tag(ax, ay, 1.6, 56, 16, tr('存油 {0} L', (s.accOil ?? 0).toFixed(2)), (s.accOil ?? 0) > 0.05, 'info');
+  }
+  if (s.variant === 'electro' && s.electro) {
+    // 行程終點極限開關 LS1（立於 180 mm 觸發處）
+    const lsFrac = Math.max(0, Math.min(1, s.electro.lsMm / 200));
+    const lx = 4.35 + lsFrac * 3.2 + 1.65;
+    const hit = s.electro.lsActive;
+    g.box(lx - 0.14, 1.48, 0.7, 0.34, 0.3, 1.0, C.dark);
+    g.box(lx - 0.18, 1.44, 1.7, 0.42, 0.38, 0.2, hit ? C.green : s.electro.limit ? C.yellow : C.steel);
+    if (hit) g.dot(lx + 0.03, 1.63, 2.02, 0.22, '#6DF0D8', 0.85);
+    g.tag(lx + 0.03, 1.55, 1.9, 54, -56, hit ? tr('LS1 觸發！') : s.electro.limit ? tr('LS1：{0} mm', n0(s.electro.lsMm)) : tr('LS1 旁路中'), hit, hit ? 'ok' : s.electro.limit ? 'info' : 'warn');
+    g.tag(1.15, 4.35, 1.65, -48, -36, s.electro.y1 ? tr('Y1 通電（K1 激磁）') : tr('Y1 斷電（復歸）'), s.electro.y1, s.electro.y1 ? 'ok' : 'info');
   }
   pack(g, 0.4, 3.8, s);
   const moving = Math.abs(s.mmps) > 2;
