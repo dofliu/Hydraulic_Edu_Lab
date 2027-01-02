@@ -127,6 +127,12 @@ const WRONG: [string, string, () => Work, string][] = [
   ['E-04', '洩壓口 ACC.T 未接回油箱', () => ({ hoses: without(sol('E-04').hoses, 'ACC.T', 'TK2.T'), settings: { RV: 50, ACC: 0 } }), 'T 口已接回油箱'],
   ['E-04', '單向閥裝反（CK 接反）', () => ({ hoses: swap(sol('E-04').hoses, 'CK.A', 'CK.B'), settings: { RV: 50, ACC: 0 } }), '蓄壓器充壓不足'],
   ['E-04', '主溢流閥設定過低（20 bar）', () => ({ hoses: sol('E-04').hoses, settings: { RV: 20, ACC: 0 } }), '目標 50 bar'],
+  ['F-01', '未啟用繼電器 K1 自保持', () => ({ hoses: sol('F-01').hoses, settings: { RV: 50, K1: 0, LS1: 195 } }), '自保持未啟用'],
+  ['F-01', '未啟用極限開關 LS1（終點頂壓發熱）', () => ({ hoses: sol('F-01').hoses, settings: { RV: 50, K1: 1, LS1: 0 } }), '未觸發自動復歸'],
+  ['F-01', '極限開關 LS1 設太短（100 mm 提前復歸）', () => ({ hoses: sol('F-01').hoses, settings: { RV: 50, K1: 1, LS1: 100 } }), '提前觸發 LS1'],
+  ['F-01', 'A、B 油管接反', () => ({ hoses: swap(sol('F-01').hoses, 'CY.A', 'CY.B'), settings: { RV: 50, K1: 1, LS1: 195 } }), '檢查 V1.T 回油管是否接回油箱或 A/B 油口接反'],
+  ['F-01', '回油管 V1.T 沒接', () => ({ hoses: without(sol('F-01').hoses, 'V1.T', 'PU.T'), settings: { RV: 50, K1: 1, LS1: 195 } }), '壓力頂到溢流閥'],
+  ['F-01', '溢流閥設太低（15 bar 推不動負載）', () => ({ hoses: sol('F-01').hoses, settings: { RV: 15, K1: 1, LS1: 195 } }), '目標 50 bar'],
 ];
 
 describe('典型錯誤', () => {

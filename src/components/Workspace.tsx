@@ -140,6 +140,12 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
       barB: cy && s.has(`${cy}.B`) ? s.bar(`${cy}.B`) : 0,
       accOil: s.has('ACC.P') ? s.accOil('ACC') : undefined,
       accBar: s.has('ACC.P') ? s.accBar('ACC') : undefined,
+      ...(s.hasElectro()
+        ? (() => {
+            const el = s.electroState();
+            return { elK1: el.k1, elY1: el.y1, elLs0: el.ls0, elLs1: el.ls1, elLs1Mm: el.ls1Mm, elLatch: el.latch };
+          })()
+        : {}),
       relief: s.lpm('RV'),
       load: cy ? Math.abs(ex.loads[cy]?.force ?? 0) : 0,
       fault: Boolean(s.fault),
@@ -357,28 +363,92 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
             </div>
           );
         })}
+        {ex.electro && (() => {
+          const el = sim.electroState();
+          return (
+            <div className="ctl-group" role="group" aria-label={tr('24V 電氣控制面板')}>
+              <span className="ctl-name">{tr('24V 控制按鈕')}</span>
+              <div className="ctl-electro">
+                <button
+                  type="button"
+                  className="ctl-pb-start"
+                  onPointerDown={() => {
+                    sim.setPbStart(true);
+                    sim.pulseStart(0.3);
+                    setFrame((frameNo.current += 1));
+                  }}
+                  onPointerUp={() => sim.setPbStart(false)}
+                  onPointerLeave={() => sim.setPbStart(false)}
+                  onPointerCancel={() => sim.setPbStart(false)}
+                  onClick={() => {
+                    sim.pulseStart(0.3);
+                    setFrame((frameNo.current += 1));
+                  }}
+                >
+                  {tr('START (PB1)')}
+                </button>
+                <button
+                  type="button"
+                  className="ctl-pb-stop"
+                  onPointerDown={() => {
+                    sim.setPbStop(true);
+                    sim.pulseStop(0.3);
+                    setFrame((frameNo.current += 1));
+                  }}
+                  onPointerUp={() => sim.setPbStop(false)}
+                  onPointerLeave={() => sim.setPbStop(false)}
+                  onPointerCancel={() => sim.setPbStop(false)}
+                  onClick={() => {
+                    sim.pulseStop(0.3);
+                    setFrame((frameNo.current += 1));
+                  }}
+                >
+                  {tr('STOP (PB2)')}
+                </button>
+                <div className="ctl-leds" aria-label={tr('電氣訊號狀態')}>
+                  <span className={`ctl-led${el.k1 ? ' on' : ''}`}>K1</span>
+                  <span className={`ctl-led${el.y1 ? ' on' : ''}`}>Y1</span>
+                  <span className={`ctl-led${el.ls0 ? ' on' : ''}`}>LS0</span>
+                  <span className={`ctl-led${el.ls1 ? ' warn' : ''}`}>LS1</span>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
         {ex.knobs.map((id) => {
           const c = comp(id);
           const [lo, hi] = c.range ?? [0, 100];
           const v = settingOf(ex, work, id);
+          if (c.kind === 'relay') {
+            const on = v >= 0.5;
+            return (
+              <div className="ctl-group" key={id}>
+                <span className="ctl-name">{c.name}</span>
+                <button type="button" id={`knob-${id}`} className="ctl-toggle" aria-pressed={on} onClick={() => setKnob(id, on ? 0 : 1)}>
+                  {on ? tr('自保持：開') : tr('自保持：關')}
+                </button>
+              </div>
+            );
+          }
           const isPressure = c.kind === 'relief' || c.kind === 'counterbalance' || c.kind === 'sequence' || c.kind === 'reducing';
-          const unit = isPressure ? 'bar' : '%';
+          const isLength = c.kind === 'limitsw';
+          const unit = isPressure ? 'bar' : isLength ? 'mm' : '%';
+          const label = isPressure ? tr('{0}設定', c.name) : isLength ? tr('{0}位置', c.name) : tr('{0}開度', c.name);
+          const step = isLength ? 5 : 1;
           return (
             <div className="ctl-group ctl-knob" key={id}>
               <label htmlFor={`knob-${id}`} className="ctl-name">
-                {isPressure ? tr('{0}設定', c.name) : tr('{0}開度', c.name)}
+                {label}
               </label>
               <div className="ctl-row">
-                <button type="button" aria-label={tr('調小')} onClick={() => setKnob(id, v - 1)}>
+                <button type="button" aria-label={tr('調小')} onClick={() => setKnob(id, v - step)}>
                   −
                 </button>
-                <input id={`knob-${id}`} type="range" min={lo} max={hi} step={1} value={v} onChange={(e) => setKnob(id, Number(e.target.value))} />
-                <button type="button" aria-label={tr('調大')} onClick={() => setKnob(id, v + 1)}>
+                <input id={`knob-${id}`} type="range" min={lo} max={hi} step={step} value={v} onChange={(e) => setKnob(id, Number(e.target.value))} />
+                <button type="button" aria-label={tr('調大')} onClick={() => setKnob(id, v + step)}>
                   +
                 </button>
-                <output htmlFor={`knob-${id}`}>
-                  {v} {unit}
-                </output>
+                <output htmlFor={`knob-${id}`}>{isLength && v === 0 ? 'OFF' : `${v} ${unit}`}</output>
               </div>
             </div>
           );
@@ -463,6 +533,21 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
               </div>
             </>
           )}
+          {sim.hasElectro() && (() => {
+            const el = sim.electroState();
+            return (
+              <>
+                <div>
+                  <dt>{tr('線圈 Y1')}</dt>
+                  <dd>{el.y1 ? 'ON' : 'OFF'}</dd>
+                </div>
+                <div>
+                  <dt>{tr('極限開關 LS1')}</dt>
+                  <dd>{el.ls1Mm === 0 ? 'OFF' : el.ls1 ? tr('觸發') : `${el.ls1Mm} mm`}</dd>
+                </div>
+              </>
+            );
+          })()}
         </dl>
         <Trend samples={trend.current} frame={frameNo.current} stroke={cy ? sim.strokeMm(cy) : 0} />
       </section>

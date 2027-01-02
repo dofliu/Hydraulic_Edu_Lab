@@ -611,3 +611,79 @@ describe('數值穩定', () => {
   });
 });
 
+describe('電氣油壓（單電磁閥、自保持繼電器、極限開關）', () => {
+  const V1: Comp = { ...at, id: 'V1', kind: 'sol42' };
+  const K1: Comp = { ...at, id: 'K1', kind: 'relay', set: 0, range: [0, 1] };
+  const LS1: Comp = { ...at, id: 'LS1', kind: 'limitsw', set: 0, range: [0, 200] };
+  const mk = (settings: Record<string, number>) => {
+    const comps = [PU, RV, G1, V1, CY, K1, LS1];
+    const hoses = [...base, ...hose('PU.P-V1.P', 'V1.T-PU.T', 'V1.A-CY.A', 'V1.B-CY.B')];
+    return new Sim({
+      comps,
+      hoses,
+      settings,
+      loads: { CY: { force: 1500, friction: 30 } },
+      electro: { valve: 'V1', cyl: 'CY', latchKey: 'K1', ls1Key: 'LS1' },
+    });
+  };
+
+  it('無自保持時放開 START 立刻失電縮回', () => {
+    const sim = mk({ RV: 50, K1: 0, LS1: 195 });
+    sim.setPump(true);
+    measure(sim, 0.2);
+    sim.setPbStart(true);
+    measure(sim, 0.25);
+    expect(sim.electroState().y1).toBe(true);
+    expect(sim.mm('CY')).toBeGreaterThan(10);
+    sim.setPbStart(false);
+    measure(sim, 0.6);
+    expect(sim.electroState().k1).toBe(false);
+    expect(sim.electroState().y1).toBe(false);
+    expect(sim.mm('CY')).toBeLessThan(2);
+  });
+
+  it('啟用 K1 自保持與終點 LS1 可自動伸出並復歸', () => {
+    const sim = mk({ RV: 50, K1: 1, LS1: 195 });
+    sim.setPump(true);
+    measure(sim, 0.2);
+    expect(sim.electroState().ls0).toBe(true);
+    sim.setPbStart(true);
+    measure(sim, 0.25);
+    sim.setPbStart(false);
+    const segExt = measure(sim, 1.5);
+    expect(sim.electroState().k1).toBe(true);
+    expect(sim.electroState().y1).toBe(true);
+    expect(segExt.cyl('CY').speed).toBeGreaterThan(70);
+    const segRet = measure(sim, 3.2);
+    expect(segRet.cyl('CY').max).toBeGreaterThanOrEqual(190);
+    expect(sim.mm('CY')).toBeLessThan(2);
+    expect(sim.electroState().k1).toBe(false);
+    expect(sim.electroState().y1).toBe(false);
+  });
+
+  it('未啟用 LS1 時抵達終點持續激磁頂壓溢流發熱', () => {
+    const sim = mk({ RV: 50, K1: 1, LS1: 0 });
+    sim.setPump(true);
+    sim.pulseStart(0.25);
+    measure(sim, 3.2);
+    expect(sim.mm('CY')).toBeGreaterThan(198);
+    expect(sim.electroState().y1).toBe(true);
+    expect(sim.bar('PU.P')).toBeGreaterThan(48);
+    expect(sim.heatKw()).toBeGreaterThan(0.25);
+  });
+
+  it('中途按下 STOP (PB2) 立即解除自保持並復歸', () => {
+    const sim = mk({ RV: 50, K1: 1, LS1: 195 });
+    sim.setPump(true);
+    sim.pulseStart(0.25);
+    measure(sim, 1.0);
+    expect(sim.mm('CY')).toBeGreaterThan(60);
+    sim.pulseStop(0.25);
+    measure(sim, 1.2);
+    expect(sim.electroState().k1).toBe(false);
+    expect(sim.electroState().y1).toBe(false);
+    expect(sim.mm('CY')).toBeLessThan(2);
+  });
+});
+
+

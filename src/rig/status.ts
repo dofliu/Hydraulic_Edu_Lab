@@ -51,6 +51,19 @@ export function statusOf(ex: Exercise, sim: Sim): Verdict {
     }
   }
 
+  if (ex.rig.variant === 'solenoid' && sim.hasElectro()) {
+    const el = sim.electroState();
+    if (!sim.pumpOn) return ['off', tr('泵停著。接好油管與電氣設定後按「啟動」，再按 START。')];
+    if (el.y1 && v > 2) return ['on', tr('線圈 Y1 激磁中（K1 自保持）：伸出 {0} mm/s，目前 {1} mm', n0(Math.abs(v)), n0(x))];
+    if (!el.y1 && v < -2) return ['on', tr('LS1 或 STOP 切斷 K1，Y1 失電彈簧復歸：縮回 {0} mm/s', n0(Math.abs(v)))];
+    if (el.y1 && x >= full - 1) {
+      return ['warn', tr('已達終點 {0} mm 但 LS1 未觸發！線圈 Y1 持續激磁，溢流閥發熱', n0(x))];
+    }
+    if (!el.y1 && x <= 3) {
+      return ['off', tr('原點待機（LS0 導通，K1/Y1 關閉）。按 START 啟動單次自動行程。')];
+    }
+  }
+
   if (ex.rig.variant === 'reducing') {
     const p1 = sim.bar(`${cy}.A`);
     if (!sim.pumpOn) return ['off', tr('泵停著。接好油管後按「啟動」。')];
