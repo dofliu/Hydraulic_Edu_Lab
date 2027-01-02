@@ -15,7 +15,7 @@ export const UNITS: { id: UnitId; title: string; text: string }[] = [
 
 /** 之後要做的單元，先列在首頁讓老師與學生知道課程的全貌 */
 export const PLANNED: { title: string; items: string[] }[] = [
-  { title: tr('電氣油壓'), items: [tr('單一循環與連續往復'), tr('兩支缸的順序動作'), tr('用 PLC 控制油壓')] },
+  { title: tr('電氣油壓'), items: [tr('兩支缸的順序動作'), tr('用 PLC 控制油壓')] },
   { title: tr('故障診斷'), items: [tr('壓力上不去'), tr('缸不動或太慢'), tr('負載下滑'), tr('油溫過高')] },
   { title: tr('綜合案例'), items: [tr('油壓沖床'), tr('堆高機升降'), tr('夾緊與鑽孔'), tr('風力機的油壓變槳與煞車')] },
 ];
@@ -1855,5 +1855,172 @@ const F01: Exercise = {
   ],
 };
 
-export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01, E01, E02, E03, E04, F01];
+const F02: Exercise = {
+  id: 'F-02',
+  unit: 'F',
+  title: tr('單一循環與連續往復'),
+  brief: tr('前後兩顆極限開關（LS1／LS2）自動切換雙電磁閥，切換單次循環與連續往復模式。'),
+  story: tr(
+    '表面研磨機與自動送料滑台需要缸體來回往復動作，而且不能靠操作員一直按按鈕。工程師把單電磁閥升級成「4/2 雙電磁定位閥（Y1／Y2）」，在行程兩端加裝滾輪極限開關：原點 LS1（10 mm）觸發 Y1 伸出，終點 LS2（180 mm）觸發 Y2 縮回，再搭配 AUTO 切換「單次循環」或「連續往復」。'
+  ),
+  goals: [
+    tr('接妥 4/2 雙電磁閥的 P、T、A、B 四條油管'),
+    tr('接通原點極限開關 LS1（10 mm）與終點極限開關 LS2（180 mm）'),
+    tr('先在「單次循環」體驗按一次 PB1 自動跑完一趟並停在原點'),
+    tr('切換為「連續往復（AUTO）」，按 PB1 啟動連續來回運作，並可用 PB2 循環停止'),
+  ],
+  notes: [
+    tr('雙電磁定位閥（Y1／Y2）：沒有復歸彈簧，具有機械記憶保持特性。Y1 只要短暫脈衝通電就能讓閥芯維持在 P→A 伸出位置，直到 LS2 觸發 Y2 才反向切換回 P→B。'),
+    tr('兩端極限開關互鎖分工：原點 LS1（10 mm）搭配啟動訊號觸發 Y1 伸出；終點 LS2（180 mm）直接觸發 Y2 縮回，兩顆線圈絕不同時激磁。'),
+    tr('單次 vs. 連續（Cycle Stop）：單次模式按一下 PB1 只執行一個來回就停在原點；連續模式由 K1 自保持，每回到 LS1 自動再發車；按下 PB2 停止會解除 K1，完成當前行程回原點後安全停機。'),
+    tr('手算驗算：4 L/min 推 32 mm 缸徑伸出約 83 mm/s（走 180 mm 約 2.2 秒，壓力約 10.4 bar + 壓降）；有桿側縮回約 136 mm/s（走 170 mm 約 1.3 秒，壓力約 17.1 bar + 壓降），一趟完整循環約 3.5 秒。'),
+  ],
+  size: [1020, 630],
+  comps: [
+    PU(415, 520),
+    { ...RV(165, 480, 60), label: 'left' },
+    { ...G1(165, 350), label: 'above' },
+    TK(165, 566),
+    DSOL(415, 345, 'double', { label: 'right' }),
+    cyl(410, 155, { stroke: 200, bore: 32, rod: 20, label: 'left' }),
+    LS(516, 104, 10, 0, { id: 'LS1', name: tr('LS1 原點') }),
+    LS(616, 104, 180, 0, { id: 'LS2', name: tr('LS2 終點') }),
+    RELAY(868, 390, 0, { id: 'AUTO', name: tr('循環控制（AUTO）'), relayMode: 'recip' }),
+  ],
+  fixed: [...SUPPLY_T],
+  loads: { CY: { force: 0, friction: 800 } },
+  rig: { kind: 'slide', cyl: 'CY', variant: 'electro' },
+  levers: {},
+  knobs: ['LS1', 'LS2', 'AUTO'],
+  steps: () => [
+    {
+      name: tr('啟動泵，確認未按 PB1 時滑台停在原點'),
+      act: { pump: true, pb1: false, pb2: false },
+      run: 0.6,
+      expect: (m) => [
+        need(!m.fault, tr('系統無超壓'), tr('系統超壓跳脫：檢查溢流閥與油管')),
+        need(
+          m.cyl('CY').to < 2,
+          tr('滑台穩定停在 0 mm 原點待機'),
+          tr('還沒按 PB1 啟動按鈕，滑台就自己伸出了：A、B 兩條油管接反了。Y2 位置 P 通 B，B 要接到有活塞桿那一側')
+        ),
+      ],
+    },
+    {
+      name: tr('輕按啟動按鈕 PB1（0.35 秒），從 LS1 出發'),
+      act: { pb1: true },
+      run: 0.35,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        const el = m.sim.electro();
+        return [
+          need(
+            c.to > 10,
+            tr('LS1 確認原點並激磁 Y1，滑台開始伸出（目前 {0} mm）', f0(c.to)),
+            !el.limit
+              ? tr('LS1 原點開關（10 mm）未接通！無法確認在原點啟動伸出，請將 LS1 切換為「常開確認原點」')
+              : tr('按 PB1 後滑台沒有伸出：檢查 PU.P → V1.P、V1.T → PU.T、V1.A → CY.A、V1.B → CY.B 四條油管')
+          ),
+        ];
+      },
+    },
+    {
+      name: tr('放開 PB1，完成第 1 趟自動往復循環'),
+      act: { pb1: false },
+      run: 3.6,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        const el = m.sim.electro();
+        return [
+          need(
+            c.max >= 176 && el.lsTripped,
+            tr('滑台伸出觸發終點 LS2（峰值 {0} mm），雙電磁閥切換至 Y2 縮回', f0(c.max)),
+            !el.limit2
+              ? tr('LS2 終點極限開關未接通！滑台撞到底端 {0} mm 並持續頂在 60 bar 溢流閥發熱（{1} kW）：請接通 LS2', f0(c.to), m.heat.toFixed(2))
+              : tr('滑台未能觸發 180 mm 極限開關 LS2（峰值 {0} mm）', f0(c.max))
+          ),
+          need(
+            el.cycles >= 1,
+            tr('已順利返回原點 LS1，完成第 {0} 次往復循環', el.cycles),
+            tr('未能完成第 1 次往復循環返回 LS1（目前 {0} mm）', f0(c.to))
+          ),
+        ];
+      },
+    },
+    {
+      name: tr('持續運轉：驗證連續往復模式自動完成第 2 趟循環'),
+      run: 4.0,
+      expect: (m) => {
+        const el = m.sim.electro();
+        return [
+          need(
+            el.latch && el.cycles >= 2,
+            tr('連續往復正常：已完成 {0} 次自動循環（K1 自保持導通中）', el.cycles),
+            !el.latch
+              ? tr('目前停在「單次循環」模式，跑完 1 次後就停在原點：請把循環模式（AUTO）切換為「連續往復」')
+              : tr('未能自動完成第 2 次往復循環（目前循環 {0} 次）', el.cycles)
+          ),
+        ];
+      },
+    },
+    {
+      name: tr('按停止鈕 PB2：驗證循環停止安全回到原點'),
+      act: { pb2: true },
+      run: 0.2,
+      expect: (m) => [
+        need(!m.sim.electro().k1, tr('PB2 已切斷 K1 自保持，準備於本趟回原點後停機'), tr('PB2 未能切斷 K1')),
+      ],
+    },
+    {
+      name: tr('放開 PB2，確認完成當前行程並停在 0 mm'),
+      act: { pb2: false },
+      run: 4.2,
+      expect: (m) => {
+        const c = m.cyl('CY');
+        const el = m.sim.electro();
+        return [
+          need(
+            c.to <= 2 && !el.k1 && !el.y1,
+            tr('已安全停在原點（{0} mm），總計完成 {1} 次循環', f0(c.to), el.cycles),
+            tr('按停止後未順利停回原點（目前 {0} mm）', f0(c.to))
+          ),
+        ];
+      },
+    },
+  ],
+  solution: {
+    hoses: [...FEED, h('V1.A', 'CY.A'), h('V1.B', 'CY.B')],
+    settings: { LS1: 1, LS2: 1, AUTO: 1 },
+  },
+  guide: [
+    { text: tr('泵的出口 P 接到雙電磁閥的 P 口'), focus: ['PU.P', 'V1.P'], done: (c) => c.joined('PU.P', 'V1.P') },
+    { text: tr('雙電磁閥的 T 口接回油箱（PU.T）'), focus: ['V1.T', 'PU.T'], done: (c) => c.joined('V1.T', 'PU.T') || c.joined('V1.T', 'TK.T') },
+    { text: tr('雙電磁閥的 A 口接到油壓缸 A 口（無桿側）'), focus: ['V1.A', 'CY.A'], done: (c) => c.joined('V1.A', 'CY.A') },
+    {
+      text: tr('雙電磁閥的 B 口接到油壓缸 B 口（有桿側）'),
+      why: tr('雙電磁定位閥沒有復歸彈簧，切換後會機械保持在最後受激磁的位置。'),
+      focus: ['V1.B', 'CY.B'],
+      done: (c) => c.joined('V1.B', 'CY.B'),
+    },
+    {
+      text: tr('接通原點極限開關 LS1（10 mm）'),
+      why: tr('LS1 確認滑台回到原點位置，才允許 Y1 激磁啟動下一趟伸出。'),
+      done: (c) => c.setting('LS1') >= 0.5,
+    },
+    {
+      text: tr('接通終點極限開關 LS2（180 mm）'),
+      why: tr('滑台到達 180 mm 時由 LS2 觸發線圈 Y2，自動切換縮回避免撞底溢流。'),
+      done: (c) => c.setting('LS2') >= 0.5,
+    },
+    {
+      text: tr('把循環模式（AUTO）切到「連續往復」'),
+      why: tr('也可先保持「單次循環」按 PB1 體會跑 1 趟就停；切到「連續往復」後按 PB1 會自動重複來回，按 PB2 則完成當趟停回原點。'),
+      done: (c) => c.setting('AUTO') >= 0.5,
+    },
+    { text: tr('啟動泵，點按 PB1 觀察自動往復與循環計數'), done: (c) => c.pumpOn || c.passed },
+    checkStep,
+  ],
+};
+
+export const EXERCISES: Exercise[] = [A01, A02, B01, B02, B03, C01, C02, C03, C04, C05, D01, E01, E02, E03, E04, F01, F02];
 export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id);

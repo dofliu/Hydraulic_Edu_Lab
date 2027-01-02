@@ -133,6 +133,12 @@ const WRONG: [string, string, () => Work, string][] = [
   ['F-01', '少接桿側油管（CY.B）', () => ({ hoses: without(sol('F-01').hoses, 'V1.B', 'CY.B'), settings: { K1: 1, LS1: 1 } }), '沒有伸出'],
   ['F-01', '未接通 K1 自保持（只能寸動）', () => ({ hoses: sol('F-01').hoses, settings: { K1: 0, LS1: 1 } }), 'K1 自保持接點'],
   ['F-01', 'LS1 極限開關旁路（撞底溢流）', () => ({ hoses: sol('F-01').hoses, settings: { K1: 1, LS1: 0 } }), 'LS1 極限開關處於旁路狀態'],
+  ['F-02', 'A、B 油管接反', () => ({ hoses: swap(sol('F-02').hoses, 'CY.A', 'CY.B'), settings: { LS1: 1, LS2: 1, AUTO: 1 } }), '接反了'],
+  ['F-02', '少接回油管（V1.T）', () => ({ hoses: without(sol('F-02').hoses, 'V1.T', 'PU.T'), settings: { LS1: 1, LS2: 1, AUTO: 1 } }), '沒有伸出'],
+  ['F-02', '少接進油管（PU.P）', () => ({ hoses: without(sol('F-02').hoses, 'PU.P', 'V1.P'), settings: { LS1: 1, LS2: 1, AUTO: 1 } }), '沒有伸出'],
+  ['F-02', 'LS1 原點開關未接通', () => ({ hoses: sol('F-02').hoses, settings: { LS1: 0, LS2: 1, AUTO: 1 } }), 'LS1 原點開關'],
+  ['F-02', 'LS2 終點開關未接通（撞底溢流）', () => ({ hoses: sol('F-02').hoses, settings: { LS1: 1, LS2: 0, AUTO: 1 } }), 'LS2 終點極限開關未接通'],
+  ['F-02', '停在單次模式（未切連續往復）', () => ({ hoses: sol('F-02').hoses, settings: { LS1: 1, LS2: 1, AUTO: 0 } }), '單次循環'],
 ];
 
 describe('典型錯誤', () => {

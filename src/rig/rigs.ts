@@ -25,14 +25,20 @@ export interface RigState {
   seqOpen?: boolean;
   accOil?: number;
   accBar?: number;
-  /** 電氣油壓狀態（F-01 電磁閥與極限開關） */
+  /** 電氣油壓狀態（F-01/F-02 電磁閥與極限開關） */
   electro?: {
     k1: boolean;
     y1: boolean;
+    y2?: boolean;
     lsActive: boolean;
+    ls2Active?: boolean;
     latch: boolean;
     limit: boolean;
+    limit2?: boolean;
     lsMm: number;
+    ls2Mm?: number;
+    recip?: boolean;
+    cycles?: number;
   };
   /** 系統壓力、缸兩側壓力（bar） */
   bar: number;
@@ -174,15 +180,48 @@ function slide(s: RigState): Iso {
     g.tag(ax, ay, 1.6, 56, 16, tr('存油 {0} L', (s.accOil ?? 0).toFixed(2)), (s.accOil ?? 0) > 0.05, 'info');
   }
   if (s.variant === 'electro' && s.electro) {
-    // 行程終點極限開關 LS1（立於 180 mm 觸發處）
-    const lsFrac = Math.max(0, Math.min(1, s.electro.lsMm / 200));
-    const lx = 4.35 + lsFrac * 3.2 + 1.65;
-    const hit = s.electro.lsActive;
-    g.box(lx - 0.14, 1.48, 0.7, 0.34, 0.3, 1.0, C.dark);
-    g.box(lx - 0.18, 1.44, 1.7, 0.42, 0.38, 0.2, hit ? C.green : s.electro.limit ? C.yellow : C.steel);
-    if (hit) g.dot(lx + 0.03, 1.63, 2.02, 0.22, '#6DF0D8', 0.85);
-    g.tag(lx + 0.03, 1.55, 1.9, 54, -56, hit ? tr('LS1 觸發！') : s.electro.limit ? tr('LS1：{0} mm', n0(s.electro.lsMm)) : tr('LS1 旁路中'), hit, hit ? 'ok' : s.electro.limit ? 'info' : 'warn');
-    g.tag(1.15, 4.35, 1.65, -48, -36, s.electro.y1 ? tr('Y1 通電（K1 激磁）') : tr('Y1 斷電（復歸）'), s.electro.y1, s.electro.y1 ? 'ok' : 'info');
+    if (s.electro.recip) {
+      const ls1Frac = Math.max(0, Math.min(1, s.electro.lsMm / 200));
+      const ls2Frac = Math.max(0, Math.min(1, (s.electro.ls2Mm ?? 180) / 200));
+      const l1x = 4.35 + ls1Frac * 3.2 + 0.1;
+      const l2x = 4.35 + ls2Frac * 3.2 + 1.65;
+      const hit1 = s.electro.lsActive;
+      const hit2 = Boolean(s.electro.ls2Active);
+      // LS1 原點極限開關
+      g.box(l1x - 0.14, 1.48, 0.7, 0.32, 0.28, 0.9, C.dark);
+      g.box(l1x - 0.18, 1.44, 1.6, 0.4, 0.36, 0.2, hit1 ? C.green : s.electro.limit ? C.yellow : C.steel);
+      if (hit1) g.dot(l1x + 0.02, 1.62, 1.92, 0.2, '#6DF0D8', 0.85);
+      // LS2 終點極限開關
+      g.box(l2x - 0.14, 1.48, 0.7, 0.32, 0.28, 0.9, C.dark);
+      g.box(l2x - 0.18, 1.44, 1.6, 0.4, 0.36, 0.2, hit2 ? '#2E6FD9' : s.electro.limit2 ? C.yellow : C.steel);
+      if (hit2) g.dot(l2x + 0.02, 1.62, 1.92, 0.2, '#86B7FF', 0.85);
+      g.tag(l1x + 0.02, 1.55, 1.8, -42, -56, hit1 ? tr('LS1 觸發！') : s.electro.limit ? tr('LS1：{0} mm', n0(s.electro.lsMm)) : tr('LS1 斷開'), hit1, hit1 ? 'ok' : s.electro.limit ? 'info' : 'warn');
+      g.tag(l2x + 0.02, 1.55, 1.8, 52, -52, hit2 ? tr('LS2 觸發！') : s.electro.limit2 ? tr('LS2：{0} mm', n0(s.electro.ls2Mm ?? 180)) : tr('LS2 斷開'), hit2, hit2 ? 'ok' : s.electro.limit2 ? 'info' : 'warn');
+      g.tag(
+        1.15,
+        4.35,
+        1.65,
+        -48,
+        -36,
+        s.electro.y2
+          ? tr('Y2 縮回 · 循環 {0}', s.electro.cycles ?? 0)
+          : s.electro.y1
+            ? tr('Y1 伸出 · 循環 {0}', s.electro.cycles ?? 0)
+            : tr('循環 {0} · {1}', s.electro.cycles ?? 0, s.electro.latch ? tr('連續') : tr('單次')),
+        Boolean(s.electro.y1 || s.electro.y2 || s.electro.k1),
+        s.electro.y1 || s.electro.y2 ? 'ok' : 'info'
+      );
+    } else {
+      // 行程終點極限開關 LS1（立於 180 mm 觸發處）
+      const lsFrac = Math.max(0, Math.min(1, s.electro.lsMm / 200));
+      const lx = 4.35 + lsFrac * 3.2 + 1.65;
+      const hit = s.electro.lsActive;
+      g.box(lx - 0.14, 1.48, 0.7, 0.34, 0.3, 1.0, C.dark);
+      g.box(lx - 0.18, 1.44, 1.7, 0.42, 0.38, 0.2, hit ? C.green : s.electro.limit ? C.yellow : C.steel);
+      if (hit) g.dot(lx + 0.03, 1.63, 2.02, 0.22, '#6DF0D8', 0.85);
+      g.tag(lx + 0.03, 1.55, 1.9, 54, -56, hit ? tr('LS1 觸發！') : s.electro.limit ? tr('LS1：{0} mm', n0(s.electro.lsMm)) : tr('LS1 旁路中'), hit, hit ? 'ok' : s.electro.limit ? 'info' : 'warn');
+      g.tag(1.15, 4.35, 1.65, -48, -36, s.electro.y1 ? tr('Y1 通電（K1 激磁）') : tr('Y1 斷電（復歸）'), s.electro.y1, s.electro.y1 ? 'ok' : 'info');
+    }
   }
   pack(g, 0.4, 3.8, s);
   const moving = Math.abs(s.mmps) > 2;
