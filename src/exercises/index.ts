@@ -1779,7 +1779,7 @@ const F01: Exercise = {
   rig: { kind: 'slide', cyl: 'CY', variant: 'solenoid' },
   levers: {},
   knobs: ['RV'],
-  steps: () => [
+  steps: (): Step[] => [
     {
       name: tr('確認溢流閥設定 50 bar'),
       run: 0.2,
