@@ -138,23 +138,24 @@ export const DSOL = (x: number, y: number, coil: 'single' | 'double' = 'single',
   name: coil === 'double' ? tr('4/2 雙電磁閥') : tr('4/2 單電磁閥'),
   ...opt,
 });
-export const RELAY = (x: number, y: number, set = 0): Comp => ({
-  id: 'K1',
+export const RELAY = (x: number, y: number, set = 0, opt?: { id?: string; name?: string; relayMode?: 'latch' | 'recip' }): Comp => ({
+  id: opt?.id ?? 'K1',
   kind: 'relay',
   x,
   y,
-  name: tr('K1 自保持繼電器'),
+  name: opt?.name ?? tr('K1 自保持繼電器'),
+  relayMode: opt?.relayMode ?? 'latch',
   set,
   range: [0, 1],
   label: 'below',
 });
-export const LS = (x: number, y: number, stroke = 180, set = 0): Comp => ({
-  id: 'LS1',
+export const LS = (x: number, y: number, stroke = 180, set = 0, opt?: { id?: string; name?: string }): Comp => ({
+  id: opt?.id ?? 'LS1',
   kind: 'limit',
   x,
   y,
   stroke,
-  name: tr('極限開關 LS1'),
+  name: opt?.name ?? tr('極限開關 LS1'),
   set,
   range: [0, 1],
   label: 'above',

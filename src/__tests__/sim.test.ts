@@ -663,6 +663,74 @@ describe('油管流量', () => {
   });
 });
 
+describe('雙電磁閥單次循環與連續往復（F-02）', () => {
+  const V: Comp = { ...at, id: 'V1', kind: 'dcv42sol', coil: 'double' };
+  const LS1: Comp = { ...at, id: 'LS1', kind: 'limit', stroke: 10, set: 1 };
+  const LS2: Comp = { ...at, id: 'LS2', kind: 'limit', stroke: 180, set: 1 };
+  const AUTO: Comp = { ...at, id: 'AUTO', kind: 'relay', relayMode: 'recip', set: 0 };
+  const hoses = [...base, ...hose('PU.P-V1.P', 'V1.T-PU.T', 'V1.A-CY.A', 'V1.B-CY.B')];
+
+  it('單次循環模式：輕按 PB1 後自動伸出觸發 LS2、Y2 縮回並停在原點（cycles=1）', () => {
+    const sim = build([PU, RV, G1, V, CY, LS1, LS2, AUTO], hoses, { CY: { force: 0, friction: 800 } }, { RV: 60, LS1: 1, LS2: 1, AUTO: 0 });
+    sim.setPump(true);
+    sim.setPB1(true);
+    measure(sim, 0.35);
+    expect(sim.mm('CY')).toBeGreaterThan(10);
+    // 放開 PB1：雙電磁定位閥保持伸出位置
+    sim.setPB1(false);
+    const run = measure(sim, 4.0);
+    expect(run.cyl('CY').max).toBeGreaterThan(176);
+    expect(run.cyl('CY').to).toBeLessThan(2);
+    expect(sim.electro().cycles).toBe(1);
+    expect(sim.electro().k1).toBe(false);
+    // 繼續等 3 秒仍停在原點，不會重複動作
+    const idle = measure(sim, 3.0);
+    expect(idle.cyl('CY').max).toBeLessThan(2);
+    expect(sim.electro().cycles).toBe(1);
+  });
+
+  it('連續往復模式：完成至少 2 次自動循環，按 PB2 後完成當趟回原點停止', () => {
+    const sim = build([PU, RV, G1, V, CY, LS1, LS2, AUTO], hoses, { CY: { force: 0, friction: 800 } }, { RV: 60, LS1: 1, LS2: 1, AUTO: 1 });
+    sim.setPump(true);
+    sim.setPB1(true);
+    measure(sim, 0.35);
+    sim.setPB1(false);
+    measure(sim, 7.6);
+    expect(sim.electro().cycles).toBeGreaterThanOrEqual(2);
+    expect(sim.electro().k1).toBe(true);
+    // 按 PB2 停止：解除 K1 自保持，完成當前回原點後停止
+    sim.setPB2(true);
+    measure(sim, 0.2);
+    sim.setPB2(false);
+    const stop = measure(sim, 4.0);
+    expect(stop.cyl('CY').to).toBeLessThan(2);
+    expect(sim.electro().k1).toBe(false);
+    const heldCycles = sim.electro().cycles;
+    measure(sim, 3.0);
+    expect(sim.electro().cycles).toBe(heldCycles);
+  });
+
+  it('LS1 斷開：即使按 PB1 也無法確認原點啟動伸出', () => {
+    const sim = build([PU, RV, G1, V, CY, LS1, LS2, AUTO], hoses, { CY: { force: 0, friction: 800 } }, { RV: 60, LS1: 0, LS2: 1, AUTO: 1 });
+    sim.setPump(true);
+    sim.setPB1(true);
+    const m = measure(sim, 0.8);
+    expect(m.cyl('CY').max).toBeLessThan(2);
+  });
+
+  it('LS2 斷開：滑台伸到底撞缸並頂著 60 bar 溢流閥發熱，無法自動縮回', () => {
+    const sim = build([PU, RV, G1, V, CY, LS1, LS2, AUTO], hoses, { CY: { force: 0, friction: 800 } }, { RV: 60, LS1: 1, LS2: 0, AUTO: 1 });
+    sim.setPump(true);
+    sim.setPB1(true);
+    measure(sim, 0.35);
+    sim.setPB1(false);
+    const m = measure(sim, 3.5);
+    expect(m.cyl('CY').to).toBeGreaterThan(198);
+    expect(m.p('PU.P').end).toBeGreaterThan(55);
+    expect(sim.heatKw()).toBeGreaterThan(0.35);
+  });
+});
+
 describe('數值穩定', () => {
   it('穩定狀態下壓力不會自己抖動', () => {
     const V43: Comp = { ...at, id: 'V', kind: 'dcv43', centre: 'closed' };

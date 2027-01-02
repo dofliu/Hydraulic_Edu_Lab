@@ -420,15 +420,37 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
           const v = settingOf(ex, work, id);
           if (c.kind === 'relay' || c.kind === 'limit') {
             const on = v >= 0.5;
+            const inRecip = ex.comps.some((k) => k.kind === 'relay' && k.relayMode === 'recip');
+            const isRecipRelay = c.kind === 'relay' && c.relayMode === 'recip';
+            const isLs2 = c.kind === 'limit' && c.id === 'LS2';
+            const isRecipLs1 = inRecip && c.kind === 'limit' && c.id === 'LS1';
             return (
               <div className="ctl-group" key={id} role="group" aria-label={c.name}>
-                <span className="ctl-name">{c.kind === 'relay' ? tr('K1 自保持接點') : tr('LS1 極限開關（{0} mm）', c.stroke ?? 180)}</span>
+                <span className="ctl-name">
+                  {isRecipRelay
+                    ? tr('循環模式（AUTO）')
+                    : c.kind === 'relay'
+                      ? tr('K1 自保持接點')
+                      : isLs2
+                        ? tr('LS2 終點極限（{0} mm）', c.stroke ?? 180)
+                        : isRecipLs1
+                          ? tr('LS1 原點極限（{0} mm）', c.stroke ?? 10)
+                          : tr('LS1 極限開關（{0} mm）', c.stroke ?? 180)}
+                </span>
                 <div className="ctl-toggle">
                   <button type="button" className="warn" aria-pressed={!on} onClick={() => setKnob(id, 0)}>
-                    {c.kind === 'relay' ? tr('關閉（寸動）') : tr('旁路（不切斷）')}
+                    {isRecipRelay ? tr('單次循環') : c.kind === 'relay' ? tr('關閉（寸動）') : inRecip ? tr('斷開（停用）') : tr('旁路（不切斷）')}
                   </button>
                   <button type="button" aria-pressed={on} onClick={() => setKnob(id, 1)}>
-                    {c.kind === 'relay' ? tr('接通（自保持）') : tr('常閉自動退回')}
+                    {isRecipRelay
+                      ? tr('連續往復')
+                      : c.kind === 'relay'
+                        ? tr('接通（自保持）')
+                        : isLs2
+                          ? tr('常開觸發縮回')
+                          : isRecipLs1
+                            ? tr('常開確認原點')
+                            : tr('常閉自動退回')}
                   </button>
                 </div>
               </div>
@@ -539,6 +561,28 @@ export const Workspace: React.FC<{ ex: Exercise }> = ({ ex }) => {
           )}
           {sim.hasElectro() && (() => {
             const el = sim.electro();
+            if (el.recip) {
+              return (
+                <>
+                  <div>
+                    <dt>{tr('電磁線圈 Y1 / Y2')}</dt>
+                    <dd>{el.y2 ? tr('Y2 縮回') : el.y1 ? tr('Y1 伸出') : tr('定位保持')}</dd>
+                  </div>
+                  <div>
+                    <dt>{tr('LS1 / LS2 感測')}</dt>
+                    <dd>
+                      {`${el.lsActive ? 'LS1●' : 'LS1○'} / ${el.ls2Active ? 'LS2●' : 'LS2○'}`}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{tr('完成循環次數')}</dt>
+                    <dd>
+                      {el.cycles} <small>{el.latch ? tr('連續') : tr('單次')}</small>
+                    </dd>
+                  </div>
+                </>
+              );
+            }
             return (
               <>
                 <div>

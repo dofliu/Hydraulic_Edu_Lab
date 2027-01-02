@@ -37,6 +37,8 @@ export interface Comp {
   centre?: Centre;
   /** 電磁方向閥線圈型式：單電磁彈簧復歸或雙電磁定位 */
   coil?: 'single' | 'double';
+  /** 繼電器制御模式：自保持單次退回（F-01）或雙極限往復循環（F-02） */
+  relayMode?: 'latch' | 'recip';
   /** 缸徑、桿徑、行程、起始位置（mm） */
   bore?: number;
   rod?: number;

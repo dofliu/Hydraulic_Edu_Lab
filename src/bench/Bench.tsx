@@ -120,11 +120,23 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
       case 'cyl1':
         return `${sim.mm(c.id).toFixed(0)} / ${sim.strokeMm(c.id).toFixed(0)} mm`;
       case 'dcv42sol':
-        return sim.spool(c.id) > 0.25 ? tr('Y1 通電') : tr('彈簧復歸');
+        return c.coil === 'double'
+          ? liveOf(c).electro?.y2 || sim.spool(c.id) < -0.25
+            ? tr('Y2 縮回保持')
+            : tr('Y1 伸出保持')
+          : sim.spool(c.id) > 0.25
+            ? tr('Y1 通電')
+            : tr('彈簧復歸');
       case 'limit':
         return `${c.stroke ?? 180} mm`;
       case 'relay':
-        return sim.electro().k1 ? tr('K1 激磁') : tr('K1 斷電');
+        return c.relayMode === 'recip'
+          ? sim.electro().latch
+            ? tr('連續 · 循環 {0}', sim.electro().cycles)
+            : tr('單次 · 循環 {0}', sim.electro().cycles)
+          : sim.electro().k1
+            ? tr('K1 激磁')
+            : tr('K1 斷電');
       default:
         return '';
     }

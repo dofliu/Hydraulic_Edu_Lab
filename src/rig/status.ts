@@ -54,6 +54,38 @@ export function statusOf(ex: Exercise, sim: Sim): Verdict {
   if (ex.rig.variant === 'electro' && sim.hasElectro()) {
     const el = sim.electro();
     if (!sim.pumpOn) return ['off', tr('泵停著。接好油管後按「啟動」，再按 PB1 啟動按鈕。')];
+    if (el.recip) {
+      if (!el.limit && x <= 2) {
+        return ['warn', tr('LS1（原點 {0} mm）未接通！按 PB1 無法確認原點啟動伸出', n0(el.lsMm))];
+      }
+      if (!el.limit2 && x >= full - 1) {
+        return ['warn', tr('LS2（終點 {0} mm）未接通！滑台撞底並頂著溢流閥發熱（{1} kW）', n0(el.ls2Mm), sim.heatKw().toFixed(2))];
+      }
+      if (v > 2) {
+        return [
+          'on',
+          el.latch
+            ? tr('連續往復中（第 {0} 次）：Y1 伸出 {1} mm/s（目標 LS2：{2} mm）', el.cycles + 1, n0(Math.abs(v)), n0(el.ls2Mm))
+            : tr('單次循環伸出中：Y1 保持定位 {0} mm/s（目標 LS2：{1} mm）', n0(Math.abs(v)), n0(el.ls2Mm)),
+        ];
+      }
+      if (v < -2) {
+        return [
+          'on',
+          el.k1
+            ? tr('LS2 觸發換向！Y2 縮回中（{0} mm/s），回 LS1 後繼續下一循環', n0(Math.abs(v)))
+            : tr('LS2 觸發換向！Y2 縮回中（{0} mm/s），回原點後自動停止', n0(Math.abs(v))),
+        ];
+      }
+      if (x <= 2 && !el.k1) {
+        return [
+          'on',
+          el.cycles > 0
+            ? tr('已完成 {0} 次循環，停在原點（0 mm）。切至「連續往復」或再按 PB1 啟動', el.cycles)
+            : tr('待機中（0 mm）：確認 LS1、LS2 皆已接通後按 PB1（{0}）', el.latch ? tr('連續往復') : tr('單次循環')),
+        ];
+      }
+    }
     if (el.k1 && Math.abs(v) > 2) {
       return ['on', el.latch ? tr('K1 自保持中：線圈 Y1 通電，滑台伸出 {0} mm/s（目標觸發 LS1：{1} mm）', n0(Math.abs(v)), n0(el.lsMm)) : tr('寸動伸出中（未開自保持）：放開 PB1 就會立即退回')];
     }

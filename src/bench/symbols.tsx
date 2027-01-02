@@ -24,11 +24,17 @@ export interface Live {
     pb2: boolean;
     k1: boolean;
     y1: boolean;
+    y2?: boolean;
     lsActive: boolean;
+    ls2Active?: boolean;
     lsTripped: boolean;
     latch: boolean;
     limit: boolean;
+    limit2?: boolean;
     lsMm: number;
+    ls2Mm?: number;
+    recip?: boolean;
+    cycles?: number;
   };
 }
 
@@ -382,7 +388,7 @@ export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement
     }
     case 'dcv42sol': {
       const y1On = live.spool > 0.25 || Boolean(live.electro?.y1);
-      const y2On = live.spool < -0.25 && c.coil === 'double';
+      const y2On = (live.spool < -0.25 || Boolean(live.electro?.y2)) && c.coil === 'double';
       const shift = ((live.spool + 1) / 2) * 64;
       const dbl = c.coil === 'double';
       return (
@@ -416,8 +422,9 @@ export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement
       );
     }
     case 'limit': {
-      const hit = Boolean(live.electro?.lsActive);
-      const en = Boolean(live.electro?.limit);
+      const isLs2 = c.id === 'LS2';
+      const hit = Boolean(isLs2 ? live.electro?.ls2Active : live.electro?.lsActive);
+      const en = Boolean(isLs2 ? live.electro?.limit2 : live.electro?.limit);
       return (
         <g>
           {/* Mounting base & roller arm */}
@@ -437,16 +444,119 @@ export function Symbol({ c, live }: { c: Comp; live: Live }): React.ReactElement
       const pb2 = Boolean(el?.pb2);
       const k1 = Boolean(el?.k1);
       const y1 = Boolean(el?.y1);
+      const y2 = Boolean(el?.y2);
       const lsAct = Boolean(el?.lsActive);
+      const ls2Act = Boolean(el?.ls2Active);
       const latch = Boolean(el?.latch);
       const lim = Boolean(el?.limit);
-      const lsOpen = lim && lsAct;
+      const lim2 = Boolean(el?.limit2);
       const busCol = '#3b4a56';
       const hotCol = '#0c7550';
       const hotFill = '#19C37D';
+      const blueCol = '#1b4f9c';
+      const blueFill = '#2E6FD9';
       const cutCol = '#c9341b';
       const railL = -88;
       const railR = 88;
+
+      if (c.relayMode === 'recip') {
+        const ls1Hot = lim && lsAct;
+        const ls2Hot = lim2 && ls2Act;
+        const reqExt = !pb2 && (pb1 || (latch && k1));
+        return (
+          <g fontFamily="var(--mono)">
+            <path d={`M${railL},-66 V70 M${railR},-66 V70`} stroke={busCol} strokeWidth={2.4} />
+            <text x={railL} y={-71} textAnchor="middle" className="bn-sym-text" fontSize={9.5} fill={cutCol}>
+              +24V
+            </text>
+            <text x={railR} y={-71} textAnchor="middle" className="bn-sym-text" fontSize={9.5} fill={blueFill}>
+              0V
+            </text>
+
+            {/* Rung 1: PB2(NC) -> [PB1 || (AUTO && K1)] -> (K1) */}
+            <path d={`M${railL},-48 H-72`} stroke={!pb2 ? hotCol : busCol} strokeWidth={2} />
+            <path d="M-72,-48 V-44 M-54,-48 V-44" stroke={!pb2 ? hotCol : busCol} strokeWidth={1.8} />
+            <path d={pb2 ? 'M-72,-54 H-54' : 'M-72,-46 H-54'} stroke={pb2 ? cutCol : hotCol} strokeWidth={2.2} />
+            <text x={-63} y={-58} textAnchor="middle" className="bn-sym-text" fontSize={8.5}>
+              PB2
+            </text>
+            <path d="M-54,-48 H-36 M-18,-48 H54" stroke={reqExt && latch ? hotCol : busCol} strokeWidth={2} />
+            <path d={pb1 ? 'M-36,-48 H-18' : 'M-36,-54 L-18,-48'} stroke={pb1 ? hotCol : busCol} strokeWidth={2.2} />
+            <text x={-27} y={-58} textAnchor="middle" className="bn-sym-text" fontSize={8.5}>
+              PB1
+            </text>
+            {/* Parallel AUTO-K1 Latch */}
+            <path d="M-42,-48 V-22 H-32 M-18,-22 H16 V-48" stroke={latch && k1 ? hotCol : '#8c9aa4'} strokeWidth={1.6} strokeDasharray={latch ? undefined : '4 3'} />
+            <path d="M-30,-27 V-17 M-20,-27 V-17" stroke={latch ? (k1 ? hotCol : INK) : '#9aa6b0'} strokeWidth={1.8} />
+            {!latch && <path d="M-33,-17 L-17,-27" stroke={cutCol} strokeWidth={1.5} />}
+            <text x={-2} y={-28} textAnchor="middle" className="bn-sym-text" fontSize={8} fill={latch ? (k1 ? hotCol : '#3b4a56') : cutCol}>
+              {latch ? 'AUTO' : '1×'}
+            </text>
+            {/* K1 Coil */}
+            <circle cx={66} cy={-48} r={11} fill={k1 ? hotFill : '#FFFFFF'} stroke={k1 ? hotCol : INK} strokeWidth={2} />
+            <text x={66} y={-44.5} textAnchor="middle" className="bn-sym-text" fontSize={9} fill={k1 ? '#ffffff' : INK}>
+              K1
+            </text>
+            <path d={`M77,-48 H${railR}`} stroke={k1 ? hotCol : busCol} strokeWidth={2} />
+
+            {/* Rung 2: [PB1/K1] -> LS1(NO, 10mm) -> [Y1] */}
+            <path d={`M${railL},14 H-54 M-38,14 H-6 M14,14 H50 M82,14 H${railR}`} stroke={y1 ? hotCol : busCol} strokeWidth={2} />
+            <path d="M-54,8 V20 M-38,8 V20" stroke={reqExt ? hotCol : INK} strokeWidth={1.9} />
+            {reqExt && <path d="M-54,14 H-38" stroke={hotCol} strokeWidth={2} />}
+            <text x={-46} y={2} textAnchor="middle" className="bn-sym-text" fontSize={8.5}>
+              K1
+            </text>
+            {lim ? (
+              <g>
+                <path d={ls1Hot ? 'M-6,14 H14' : 'M-6,6 L14,13'} stroke={ls1Hot ? hotCol : INK} strokeWidth={2.2} />
+                <text x={4} y={2} textAnchor="middle" className="bn-sym-text" fontSize={8.5} fill={ls1Hot ? hotCol : INK}>
+                  LS1
+                </text>
+              </g>
+            ) : (
+              <g>
+                <path d="M-6,14 H14" stroke="#d9930d" strokeWidth={2} strokeDasharray="3 3" />
+                <text x={4} y={2} textAnchor="middle" className="bn-sym-text" fontSize={8} fill="#b87600">
+                  OPEN
+                </text>
+              </g>
+            )}
+            <rect x={50} y={3} width={32} height={22} rx={3} fill={y1 ? hotFill : '#FFFFFF'} stroke={y1 ? hotCol : INK} strokeWidth={2} />
+            <path d="M54,25 L78,3" stroke={y1 ? '#0c4f35' : '#8c9aa4'} strokeWidth={1.4} />
+            <text x={66} y={18} textAnchor="middle" className="bn-sym-text" fontSize={9.5} fill={y1 ? '#ffffff' : INK}>
+              Y1
+            </text>
+
+            {/* Rung 3: LS2(NO, 180mm) -> [Y2] */}
+            <path d={`M${railL},50 H-12 M12,50 H50 M82,50 H${railR}`} stroke={y2 ? blueCol : busCol} strokeWidth={2} />
+            {lim2 ? (
+              <g>
+                <path d={ls2Hot ? 'M-12,50 H12' : 'M-12,42 L12,49'} stroke={ls2Hot ? blueCol : INK} strokeWidth={2.2} />
+                <text x={0} y={39} textAnchor="middle" className="bn-sym-text" fontSize={8.5} fill={ls2Hot ? blueCol : INK}>
+                  LS2
+                </text>
+              </g>
+            ) : (
+              <g>
+                <path d="M-12,50 H12" stroke="#d9930d" strokeWidth={2} strokeDasharray="3 3" />
+                <text x={0} y={39} textAnchor="middle" className="bn-sym-text" fontSize={8} fill="#b87600">
+                  OPEN
+                </text>
+              </g>
+            )}
+            <rect x={50} y={39} width={32} height={22} rx={3} fill={y2 ? blueFill : '#FFFFFF'} stroke={y2 ? blueCol : INK} strokeWidth={2} />
+            <path d="M54,61 L78,39" stroke={y2 ? '#ffffff' : '#8c9aa4'} strokeWidth={1.4} />
+            <text x={66} y={54} textAnchor="middle" className="bn-sym-text" fontSize={9.5} fill={y2 ? '#ffffff' : INK}>
+              Y2
+            </text>
+            <text x={0} y={76} textAnchor="middle" className="bn-sym-text" fontSize={9.5} fill="#3b4a56">
+              {`CYC:${el?.cycles ?? 0}`}
+            </text>
+          </g>
+        );
+      }
+
+      const lsOpen = lim && lsAct;
       return (
         <g fontFamily="var(--mono)">
           {/* Power rails */}

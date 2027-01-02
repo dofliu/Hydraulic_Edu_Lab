@@ -361,6 +361,35 @@ const Stage: React.FC = () => {
                   (() => {
                     const el = sim.electro();
                     const posMm = cy ? sim.mm(cy) : 0;
+                    if (el.recip) {
+                      return (
+                        <>
+                          <div className={`sh-kpi ${el.y2 ? 'amber' : el.y1 ? 'good' : 'good'}`}>
+                            <span className="sh-kpi-label">Dual-Solenoid Valve</span>
+                            <span className="sh-kpi-val">
+                              {el.y2 ? 'Y2' : el.y1 ? 'Y1' : 'HOLD'}
+                              <small>{el.y2 ? 'RETRACT' : el.y1 ? 'EXTEND' : el.k1 ? 'AUTO' : 'IDLE'}</small>
+                            </span>
+                          </div>
+                          <div className={`sh-kpi ${el.lsActive || el.ls2Active ? 'good' : 'amber'}`}>
+                            <span className="sh-kpi-label">
+                              {el.ls2Active ? 'LS2 Hit (180 mm)' : el.lsActive ? 'LS1 Hit (10 mm)' : 'Cylinder Pos'}
+                            </span>
+                            <span className="sh-kpi-val">
+                              {posMm.toFixed(0)}
+                              <small>mm</small>
+                            </span>
+                          </div>
+                          <div className={`sh-kpi ${el.cycles > 0 ? 'good' : 'amber'}`}>
+                            <span className="sh-kpi-label">Auto Cycles</span>
+                            <span className="sh-kpi-val">
+                              {el.cycles}
+                              <small>{el.latch ? 'CONT.' : 'SINGLE'}</small>
+                            </span>
+                          </div>
+                        </>
+                      );
+                    }
                     return (
                       <>
                         <div className={`sh-kpi ${el.y1 ? 'good' : 'amber'}`}>
