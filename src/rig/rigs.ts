@@ -25,6 +25,9 @@ export interface RigState {
   seqOpen?: boolean;
   accOil?: number;
   accBar?: number;
+  /** 電氣油壓：電磁線圈 Y1 與極限開關 LS2 狀態 */
+  solenoidOn?: boolean;
+  limitOn?: boolean;
   /** 系統壓力、缸兩側壓力（bar） */
   bar: number;
   barA: number;
@@ -145,6 +148,19 @@ function slide(s: RigState): Iso {
     if (spin) g.dot(8.8, 2.6, 1.7, 0.16, '#FFFFFF', 0.5 + 0.3 * Math.sin(s.t * 40));
   } else {
     g.box(9.5, 2.0, 0.7, 0.25, 1.2, 0.9, C.red);
+  }
+  if (s.variant === 'solenoid') {
+    // 終點極限開關 LS2 固定座與感測滾輪燈
+    const hit = Boolean(s.limitOn);
+    g.box(8.95, 1.55, 0.7, 0.45, 0.38, 1.2, C.dark);
+    g.box(8.85, 1.6, 1.9, 0.65, 0.3, 0.32, hit ? '#19C37D' : C.orange);
+    g.dot(9.18, 1.75, 2.38, 0.16, hit ? '#6DF0D8' : '#FFD34D', hit ? 0.95 : 0.45);
+    g.tag(9.18, 1.75, 2.25, -4, -46, hit ? tr('LS2：觸發') : tr('LS2：待機'), hit, hit ? 'ok' : 'info');
+    // 電磁線圈 Y1 指示盒
+    const solOn = Boolean(s.solenoidOn);
+    g.box(1.9, 3.65, 0.7, 0.7, 0.55, 0.55, solOn ? '#E5432D' : C.dark);
+    g.dot(2.25, 3.92, 1.4, 0.14, solOn ? '#FFD34D' : '#64748B', solOn ? 0.95 : 0.5);
+    g.tag(2.25, 3.92, 1.25, -68, 56, solOn ? tr('Y1：通電') : tr('Y1：斷電'), solOn, solOn ? 'ok' : 'info');
   }
   if (s.variant === 'accumulator') {
     // 蓄壓器鋼瓶 (Accumulator Pressure Vessel)

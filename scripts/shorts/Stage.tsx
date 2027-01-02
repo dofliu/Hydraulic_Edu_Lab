@@ -9,6 +9,7 @@ import './stage.css';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Bench } from '../../src/bench/Bench';
+import { LadderPanel } from '../../src/components/LadderPanel';
 import { exerciseById } from '../../src/exercises';
 import { circuitFor, settingOf } from '../../src/exercises/run';
 import { BASE_H, BASE_W, drawFaces, drawTags } from '../../src/iso/paint';
@@ -90,6 +91,7 @@ function createDriver(spec: ShortSpec) {
       const cue = spec.cues[i];
       if (cue.at <= simT + 1e-6) {
         if (cue.set) for (const [k, v] of Object.entries(cue.set)) sim.set(k, v);
+        if (cue.btn) for (const [k, v] of Object.entries(cue.btn)) sim.setBtn(k, v);
         if (cue.cmd) for (const [k, v] of Object.entries(cue.cmd)) sim.setCmd(k, v);
         if (cue.pump !== undefined) sim.setPump(cue.pump);
         if (cue.badge) badge = cue.badge;
@@ -184,6 +186,8 @@ const Stage: React.FC = () => {
     bar2B: cy2 && sim.has(`${cy2}.B`) ? sim.bar(`${cy2}.B`) : undefined,
     accOil: sim.has('ACC') ? sim.accOil('ACC') : undefined,
     accBar: sim.has('ACC') ? sim.accBar('ACC') : undefined,
+    solenoidOn: ex.electro ? sim.relay(ex.electro.solenoid) : undefined,
+    limitOn: ex.electro && ex.electro.limits.length > 0 ? sim.limitOn(ex.electro.limits[0].id) : undefined,
     relief: sim.lpm('RV'),
     load: cy ? Math.abs(ex.loads[cy]?.force ?? 0) : 0,
     fault: Boolean(sim.fault),
@@ -259,7 +263,7 @@ const Stage: React.FC = () => {
                 <span className="sh-chip hot">🔧 {spec.wiringBadge}</span>
                 <span className="sh-chip">ISO 1219 Symbols</span>
               </div>
-              <div className="sh-bench-wrap" style={{ height: 740 }}>
+              <div className="sh-bench-wrap" style={{ height: ex.electro ? 520 : 740 }}>
                 <Bench
                   size={ex.size}
                   comps={ex.comps}
@@ -274,6 +278,20 @@ const Stage: React.FC = () => {
                   onRemove={() => {}}
                 />
               </div>
+              {ex.electro && (
+                <div style={{ marginTop: 14 }}>
+                  <LadderPanel
+                    compact
+                    latchOn={(ex.solution.settings[ex.electro.latchKey] ?? 0) === 1}
+                    lsMode={ex.solution.settings[ex.electro.limitKey] ?? 0}
+                    startPressed={false}
+                    stopPressed={false}
+                    lsHit={false}
+                    k1On={false}
+                    y1On={false}
+                  />
+                </div>
+              )}
             </div>
           )}
 
@@ -284,7 +302,7 @@ const Stage: React.FC = () => {
                   <span className="sh-chip">Hydraulic Circuit (Pressure-Colored)</span>
                   <span className={`sh-chip ${t >= spec.simMidAt ? 'warn' : 'hot'}`}>{badge}</span>
                 </div>
-                <div className="sh-bench-wrap" style={{ height: 420 }}>
+                <div className="sh-bench-wrap" style={{ height: ex.electro ? 310 : 420 }}>
                   <Bench
                     size={ex.size}
                     comps={ex.comps}
@@ -299,14 +317,51 @@ const Stage: React.FC = () => {
                     onRemove={() => {}}
                   />
                 </div>
+                {ex.electro && (
+                  <div style={{ marginTop: 10 }}>
+                    <LadderPanel
+                      latchOn={(ex.solution.settings[ex.electro.latchKey] ?? 0) === 1}
+                      lsMode={ex.solution.settings[ex.electro.limitKey] ?? 0}
+                      startPressed={sim.btn('START')}
+                      stopPressed={sim.btn('STOP')}
+                      lsHit={sim.limitOn(ex.electro.limits[0].id)}
+                      k1On={sim.relay('K1')}
+                      y1On={sim.relay(ex.electro.solenoid)}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="sh-card" style={{ padding: '12px 16px' }}>
-                <SyncRigCanvas state={rigState} height={350} />
+                <SyncRigCanvas state={rigState} height={ex.electro ? 280 : 350} />
               </div>
 
               <div className="sh-kpi-row">
-                {ex.rig.variant === 'reducing' ? (
+                {ex.rig.variant === 'solenoid' ? (
+                  <>
+                    <div className={`sh-kpi ${sim.relay('Y1') ? 'amber' : 'good'}`}>
+                      <span className="sh-kpi-label">K1 / Solenoid Y1</span>
+                      <span className="sh-kpi-val">
+                        {sim.relay('Y1') ? 'ON' : 'OFF'}
+                        <small>{sim.btn('STOP') ? 'STOP' : sim.relay('K1') ? 'LATCH' : 'IDLE'}</small>
+                      </span>
+                    </div>
+                    <div className={`sh-kpi ${speed > 2 ? 'good' : 'amber'}`}>
+                      <span className="sh-kpi-label">Slide Speed</span>
+                      <span className="sh-kpi-val">
+                        {speed.toFixed(0)}
+                        <small>mm/s</small>
+                      </span>
+                    </div>
+                    <div className={`sh-kpi ${sim.limitOn('LS2') ? 'good' : 'amber'}`}>
+                      <span className="sh-kpi-label">LS2 (200 mm)</span>
+                      <span className="sh-kpi-val">
+                        {sim.limitOn('LS2') ? 'HIT' : (cy ? sim.mm(cy).toFixed(0) : '0')}
+                        <small>{sim.limitOn('LS2') ? 'NC OPEN' : 'mm'}</small>
+                      </span>
+                    </div>
+                  </>
+                ) : ex.rig.variant === 'reducing' ? (
                   <>
                     <div className="sh-kpi amber">
                       <span className="sh-kpi-label">Main System</span>

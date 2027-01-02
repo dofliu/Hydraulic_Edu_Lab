@@ -17,6 +17,7 @@ export const circuitFor = (ex: Exercise, work: Work): Circuit => ({
   hoses: [...ex.fixed, ...work.hoses],
   settings: work.settings,
   loads: ex.loads,
+  electro: ex.electro,
 });
 
 export const check = (ex: Exercise, work: Work): StepResult[] => runScript(circuitFor(ex, work), ex.steps(), faultText);
