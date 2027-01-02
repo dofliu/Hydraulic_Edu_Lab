@@ -8,6 +8,8 @@ export interface Act {
   cmd?: Record<string, number>;
   /** 調整設定值 */
   set?: Record<string, number>;
+  /** 電氣油壓按鈕輸入（PB1 啟動、PB2 停止） */
+  pb?: { start?: boolean; stop?: boolean };
 }
 
 export interface PortStat {
@@ -20,6 +22,9 @@ export interface CylStat {
   /** 這一段開始與結束的位置（mm） */
   from: number;
   to: number;
+  /** 這一段到達的最大與最小位置（mm） */
+  max: number;
+  min: number;
   /** 有在動的時候的速度（mm/s，取中位數，不受剛起步那一下影響），伸出為正；整段沒動就是 0 */
   speed: number;
   /** 這一段裡動了多久（秒） */
@@ -67,6 +72,10 @@ export function apply(sim: Sim, act?: Act) {
   if (!act) return;
   if (act.set) for (const [id, v] of Object.entries(act.set)) sim.set(id, v);
   if (act.cmd) for (const [id, v] of Object.entries(act.cmd)) sim.setCmd(id, v);
+  if (act.pb) {
+    if (act.pb.stop !== undefined) sim.setPbStop(act.pb.stop);
+    if (act.pb.start !== undefined) sim.setPbStart(act.pb.start);
+  }
   if (act.pump !== undefined) sim.setPump(act.pump);
 }
 
@@ -79,6 +88,8 @@ export function measure(sim: Sim, seconds: number): Seg {
   const sum = new Float64Array(n);
   const ids = sim.cylinders();
   const from = ids.map((id) => sim.mm(id));
+  const cMax = ids.map((id) => sim.mm(id));
+  const cMin = ids.map((id) => sim.mm(id));
   const speeds: number[][] = ids.map(() => []);
   const moving = ids.map(() => 0);
   const cav = ids.map(() => false);
@@ -93,6 +104,9 @@ export function measure(sim: Sim, seconds: number): Seg {
       sum[i] += v;
     }
     ids.forEach((id, j) => {
+      const pos = sim.mm(id);
+      if (pos > cMax[j]) cMax[j] = pos;
+      if (pos < cMin[j]) cMin[j] = pos;
       const v = sim.mmps(id);
       if (Math.abs(v) > 2) {
         speeds[j].push(v);
@@ -114,10 +128,10 @@ export function measure(sim: Sim, seconds: number): Seg {
     },
     cyl(id) {
       const j = ids.indexOf(id);
-      if (j < 0) return { from: 0, to: 0, speed: 0, moving: 0, cav: false };
+      if (j < 0) return { from: 0, to: 0, max: 0, min: 0, speed: 0, moving: 0, cav: false };
       const sorted = [...speeds[j]].sort((a, b) => a - b);
       const speed = sorted.length ? sorted[sorted.length >> 1] : 0;
-      return { from: from[j], to: sim.mm(id), speed, moving: moving[j], cav: cav[j] };
+      return { from: from[j], to: sim.mm(id), max: cMax[j], min: cMin[j], speed, moving: moving[j], cav: cav[j] };
     },
   };
 }

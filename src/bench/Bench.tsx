@@ -98,6 +98,8 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
     bar: Object.fromEntries(PORTS[c.kind].map((port) => [port, sim.bar(`${c.id}.${port}`)])),
     flow: sim.lpm(c.id),
     load: loads[c.id]?.force ?? 0,
+    stroke: c.kind === 'cyl' || c.kind === 'cyl1' ? sim.strokeMm(c.id) : undefined,
+    el: sim.hasElectro() ? sim.electroState() : undefined,
   });
 
   const value = (c: Comp): string => {
@@ -111,6 +113,10 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
       case 'pcflow':
       case 'throttle':
         return tr('開度 {0}%', settingOf(c.id));
+      case 'limitsw':
+        return settingOf(c.id) > 0 ? `${settingOf(c.id)} mm` : tr('未啟用');
+      case 'relay':
+        return settingOf(c.id) >= 0.5 ? tr('自保持 ON') : tr('無自保持');
       case 'gauge':
         return `${sim.bar(`${c.id}.P`).toFixed(1)} bar`;
       case 'power':
@@ -255,8 +261,14 @@ export const Bench: React.FC<Props> = ({ size, comps, loads, fixed, hoses, sim, 
         const b = bounds(c);
         const text = value(c);
         // 名稱放在不會被油管蓋住的那一側
-        const valve = c.kind === 'dcv43' || c.kind === 'dcv42' || c.kind === 'dcv32';
-        const where = c.label ?? (c.kind === 'gauge' || c.kind === 'pocheck' ? 'above' : c.kind === 'relief' || c.kind === 'counterbalance' || c.kind === 'sequence' || valve ? 'right' : 'below');
+        const valve = c.kind === 'dcv43' || c.kind === 'dcv42' || c.kind === 'dcv32' || c.kind === 'sol42';
+        const where =
+          c.label ??
+          (c.kind === 'gauge' || c.kind === 'pocheck' || c.kind === 'relay'
+            ? 'above'
+            : c.kind === 'relief' || c.kind === 'counterbalance' || c.kind === 'sequence' || valve
+              ? 'right'
+              : 'below');
         const side = where === 'left' || where === 'right';
         const x = where === 'left' ? b.x0 - 9 : where === 'right' ? b.x1 + 9 : (b.x0 + b.x1) / 2;
         const y = side ? (b.y0 + b.y1) / 2 - (text ? 3 : -5) : where === 'above' ? b.y0 - (text ? 25 : 9) : b.y1 + 17;

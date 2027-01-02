@@ -18,10 +18,25 @@ export type Kind =
   | 'counterbalance' // 配衡閥（外部先導式，含單向閥旁路）
   | 'sequence' // 順序閥（內部先導式，含外洩口 T 與單向閥旁路）
   | 'reducing' // 減壓閥（常開型，內部先導感測二次側 B，含外洩口 T 與單向閥旁路）
-  | 'accumulator'; // 蓄壓器（氣囊式，含手動洩壓閥）
+  | 'accumulator' // 蓄壓器（氣囊式，含手動洩壓閥）
+  | 'sol42' // 4/2 單電磁方向閥，彈簧復歸
+  | 'relay' // 24 VDC 繼電器自保持控制模組（K1）
+  | 'limitsw'; // 終點極限開關（LS1，常閉接點）
 
 /** 4/3 閥的中位：全閉、卸載（P 通 T）、全通、浮動（A、B 通 T） */
 export type Centre = 'closed' | 'tandem' | 'open' | 'float';
+
+/** 24 VDC 電氣控制迴路設定（電磁閥＋自保持繼電器＋極限開關） */
+export interface ElectroConfig {
+  /** 受線圈 Y1 控制的電磁閥 id */
+  valve: string;
+  /** 安裝極限開關的油壓缸 id */
+  cyl: string;
+  /** 自保持繼電器 K1 的設定鍵（0＝無自保持，1＝有自保持） */
+  latchKey: string;
+  /** 極限開關 LS1 的觸發位置設定鍵（mm；0＝未啟用） */
+  ls1Key: string;
+}
 
 export interface Comp {
   id: string;
@@ -46,7 +61,7 @@ export interface Comp {
   size?: number;
   /** 泵的流量（L/min） */
   flow?: number;
-  /** 出廠設定：溢流閥是 bar，節流閥是開度 % */
+  /** 出廠設定：溢流閥是 bar，節流閥是開度 %，極限開關是 mm，繼電器是 0/1 */
   set?: number;
   /** 可以調的範圍 */
   range?: [number, number];
@@ -76,6 +91,8 @@ export interface Circuit {
   /** 學生調過的設定值，以元件 id 為鍵 */
   settings: Record<string, number>;
   loads: Record<string, Load>;
+  /** 選用的 24 VDC 電氣控制迴路設定 */
+  electro?: ElectroConfig;
 }
 
 export const BAR = 1e5;
@@ -102,6 +119,9 @@ export const PORTS: Record<Kind, readonly string[]> = {
   sequence: ['A', 'B', 'T'],
   reducing: ['A', 'B', 'T'],
   accumulator: ['P', 'T'],
+  sol42: ['P', 'T', 'A', 'B'],
+  relay: [],
+  limitsw: [],
 };
 
 export const ref = (comp: string, port: string): PortRef => `${comp}.${port}`;

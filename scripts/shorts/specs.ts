@@ -13,6 +13,7 @@ export interface SimCue {
   pump?: boolean;
   cmd?: Record<string, number>;
   set?: Record<string, number>;
+  pb?: { start?: boolean; stop?: boolean };
   /** Phase status badge shown on screen */
   badge?: string;
 }
@@ -402,6 +403,59 @@ export const SHORT_SPECS: Record<string, ShortSpec> = {
       '#Hydraulics #FluidPower #Accumulator #IndustrialAutomation #MechanicalEngineering #Manufacturing #ISO1219 #NCUT #Shorts',
     ].join('\n'),
     ytTags: ['Hydraulics', 'FluidPower', 'Accumulator', 'IndustrialAutomation', 'MechanicalEngineering', 'Manufacturing', 'ISO1219', 'NCUT', 'Shorts'],
+  },
+  'F-01': {
+    id: 'F-01',
+    slug: 'F-01-solenoid-limit-switch',
+    unitLabel: 'Unit F · Electro-Hydraulics',
+    title: 'Solenoid Valve & Limit Switch (Auto Return)',
+    hookTitle: 'Still Holding a Valve Lever All Day?\nSolenoid + Latching Relay!',
+    hookSub: 'Replace manual levers with a 24 VDC START button, K1 seal-in relay, and end-of-stroke limit switch LS1.',
+    wiringBadge: '4/2 Solenoid Valve + 24 VDC Ladder',
+    wiringCaption: 'Plumb PU.P -> V1.P, V1.T -> PU.T, V1.A/B -> CY.A/B; enable K1 latch and set LS1 at 195 mm.',
+    highlightPorts: ['PU.P', 'V1.P', 'V1.T', 'PU.T', 'V1.A', 'CY.A', 'V1.B', 'CY.B'],
+    simIntroCaption: 'Tap and release START (PB1): K1 latches coil Y1 ON so the slide extends to 195 mm at 82 mm/s!',
+    simMidCaption: 'Hits LS1 (NC) -> K1 drops out and the spring returns home! STOP (PB2) cuts power anytime.',
+    simMidAt: 14.5,
+    cues: [
+      { at: 0.0, pump: true, pb: { start: false, stop: false }, set: { RV: 50, K1: 1, LS1: 195 }, badge: 'Standby · LS0 Active · K1/Y1 OFF' },
+      { at: 0.6, pb: { start: true }, badge: 'PB1 START Pressed! K1 Seals In' },
+      { at: 0.9, pb: { start: false }, badge: 'PB1 Released · K1 Latch Holds Y1 ON' },
+      { at: 3.1, badge: 'LS1 Hit (195 mm)! K1 Drops · Auto Return' },
+      { at: 4.5, pb: { start: true }, badge: 'Cycle 2 · Testing STOP (PB2) Interrupt' },
+      { at: 4.8, pb: { start: false }, badge: 'Extending Mid-Stroke (Y1 Energized)' },
+      { at: 5.8, pb: { stop: true }, badge: 'PB2 STOP Pressed! Instant Cutoff & Return' },
+      { at: 6.1, pb: { stop: false }, badge: 'Safe Home Position (LS0 Active)' },
+    ],
+    compareTitle: 'Control Wiring Comparison (200 mm Stroke)',
+    compareRows: [
+      { label: 'No K1 Latch (Momentary Only)', valueText: 'Drops on Release · Stops at 15 mm', pct: 8, tone: 'bad' },
+      { label: 'No LS1 Limit Switch (End Stop)', valueText: 'Deadheads at 50 bar · 0.33 kW Heat', pct: 100, tone: 'warn' },
+      { label: 'K1 Latch + LS1 at 195 mm', valueText: 'Full 195 mm Auto Extend & Spring Return', pct: 98, tone: 'good' },
+    ],
+    takeaway: 'K1 latching keeps Y1 energized after releasing START; NC limit switch LS1 drops K1 at end of stroke for automatic return!',
+    compareCaption: 'Want automatic back-and-forth cycling? Next up: Single & Continuous Reciprocation!',
+    nextTeaser: 'Next: F-02 Single-Cycle & Continuous Reciprocation',
+    ytTitle: 'Solenoid Valve + Latching Relay Explained in 30s! #Shorts',
+    ytDescription: [
+      'How does one quick tap of a START button send a hydraulic cylinder to full stroke and automatically back home?',
+      'It combines a 4/2 single-solenoid spring-return valve with a classic 24 VDC relay latching circuit!',
+      '',
+      'Key Engineering Concepts:',
+      '- Single-Solenoid Spring Return (4/2 Valve): Energize coil Y1 to extend (P->A, B->T). Cut power and the spring immediately retracts the cylinder (P->B, A->T).',
+      '- Relay Self-Holding Latch (K1): Because START (PB1) is momentary, a parallel K1 NO contact holds coil power after you let go.',
+      '- End-of-Stroke Limit Switch (LS1, NC): Wired in series with the latch rung. When the slide reaches 195 mm, LS1 opens, K1 drops out, and the valve spring-returns automatically.',
+      '- Why LS1 Matters: Without LS1, the cylinder deadheads at the 200 mm stop while 4 L/min dumps over the 50 bar relief valve, wasting 0.33 kW as heat.',
+      '- STOP Pushbutton (PB2, NC): Breaks the latch mid-stroke for immediate, fail-safe retraction.',
+      '',
+      'Produced by:',
+      "Prof. Jui-Hung Liu's Lab",
+      'Department of Intelligent Automation Engineering',
+      'National Chin-Yi University of Technology (NCUT)',
+      '',
+      '#Hydraulics #ElectroHydraulics #SolenoidValve #LimitSwitch #IndustrialAutomation #ControlEngineering #ISO1219 #NCUT #Shorts',
+    ].join('\n'),
+    ytTags: ['Hydraulics', 'ElectroHydraulics', 'SolenoidValve', 'LimitSwitch', 'IndustrialAutomation', 'ControlEngineering', 'ISO1219', 'NCUT', 'Shorts'],
   },
 };
 

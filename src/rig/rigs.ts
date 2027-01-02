@@ -25,6 +25,12 @@ export interface RigState {
   seqOpen?: boolean;
   accOil?: number;
   accBar?: number;
+  elK1?: boolean;
+  elY1?: boolean;
+  elLs0?: boolean;
+  elLs1?: boolean;
+  elLs1Mm?: number;
+  elLatch?: boolean;
   /** 系統壓力、缸兩側壓力（bar） */
   bar: number;
   barA: number;
@@ -163,6 +169,30 @@ function slide(s: RigState): Iso {
     const accP = s.accBar ?? (s.barA > 10 ? s.barA : s.bar);
     g.tag(ax, ay, 2.8, -48, -46, `${n0(accP)} bar`, accP > 2, accP > 40 ? 'ok' : 'info');
     g.tag(ax, ay, 1.6, 56, 16, tr('存油 {0} L', (s.accOil ?? 0).toFixed(2)), (s.accOil ?? 0) > 0.05, 'info');
+  }
+  if (s.variant === 'solenoid') {
+    // 電控箱與 Y1 線圈指示燈
+    g.box(1.3, 0.35, 0, 1.5, 0.9, 1.1, '#2D3A44');
+    g.box(1.4, 0.45, 1.1, 1.3, 0.7, 0.15, C.silver);
+    const y1On = Boolean(s.elY1);
+    const ls1Mm = s.elLs1Mm ?? 0;
+    const ls1Hit = Boolean(s.elLs1);
+    // K1 / Y1 燈號柱
+    g.cyl('z', 1.75, 0.8, 1.25, 0.18, 0.55, y1On ? C.green : C.steel, { n: 10 });
+    if (y1On) g.dot(1.75, 0.8, 1.55, 0.42, C.green, 0.35);
+    g.cyl('z', 2.35, 0.8, 1.25, 0.18, 0.55, s.elK1 ? C.yellow : C.steel, { n: 10 });
+    if (s.elK1) g.dot(2.35, 0.8, 1.55, 0.4, C.yellow, 0.32);
+    g.tag(1.75, 0.8, 1.8, -68, -46, y1On ? 'Y1 ON' : 'Y1 OFF', y1On, y1On ? 'ok' : 'info');
+    // 極限開關 LS1 滾輪柱（裝在導軌前側）
+    if (ls1Mm > 0) {
+      const lsX = 5.95 + Math.min(1, ls1Mm / 200) * 3.2;
+      g.box(lsX - 0.14, 1.32, 0.7, 0.28, 0.36, 0.85, ls1Hit ? C.green : C.orange);
+      g.cyl('y', lsX, 1.68, 1.35, 0.13, 0.18, ls1Hit ? '#B8FFD8' : C.cream, { n: 8 });
+      if (ls1Hit) g.dot(lsX, 1.68, 1.4, 0.38, C.green, 0.35);
+      g.tag(lsX, 1.45, 1.6, 20, -48, ls1Hit ? 'LS1 HIT' : `LS1 ${n0(ls1Mm)} mm`, ls1Hit, ls1Hit ? 'ok' : 'info');
+    } else {
+      g.tag(8.8, 1.6, 1.7, 16, -48, tr('LS1 未啟用'), true, 'warn');
+    }
   }
   pack(g, 0.4, 3.8, s);
   const moving = Math.abs(s.mmps) > 2;

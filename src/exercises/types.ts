@@ -1,9 +1,9 @@
 import { tr } from '../i18n';
 import type { Finding, Step } from '../sim/check';
 import { P_TRIP, type Fault } from '../sim/sim';
-import { BAR, type Comp, type Hose, type Load, type PortRef } from '../sim/types';
+import { BAR, type Comp, type ElectroConfig, type Hose, type Load, type PortRef } from '../sim/types';
 
-export type UnitId = 'A' | 'B' | 'C' | 'D' | 'E';
+export type UnitId = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 export type RigKind = 'unit' | 'lift' | 'slide' | 'ram' | 'clampDrill';
 
 /** 分步引導要看的東西 */
@@ -50,6 +50,8 @@ export interface Exercise {
   /** 已經接好、不能拆的油管 */
   fixed: Hose[];
   loads: Record<string, Load>;
+  /** 選用的 24 VDC 電氣控制迴路設定 */
+  electro?: ElectroConfig;
   rig: { kind: RigKind; cyl?: string; cyl2?: string; variant?: string };
   /** 可以扳的閥 */
   levers: Record<string, Lever>;
